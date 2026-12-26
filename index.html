@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>STUP</title>
-<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing or a glowing blue-to-red heatmap, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits alternate between the two. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
+<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing or a glowing blue-to-red heatmap, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits alternate between the two. Scrolling up from the page brings the sheet back with another animation. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light;--black:#000;--white:#fff}
 *{box-sizing:border-box}
-html,body{background:var(--white)}
+html,body{background:var(--white);overscroll-behavior-y:none}
 html.playing{overflow:hidden}
 body{margin:0;color:var(--black);overflow-x:clip}
 #site{min-height:100vh;min-height:100svh}
@@ -17,26 +17,35 @@ body{margin:0;color:var(--black);overflow-x:clip}
 #intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:var(--white);color:var(--black);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform;box-shadow:0 -58px 70px 70px rgba(0,0,0,.35)}
 #intro.held{cursor:grabbing}
 #intro[hidden]{display:none}
-#intro svg{display:block;width:75vw}
+#intro svg{grid-area:1/1;display:block;width:75vw}
+#intro .tall{width:min(72vw,64vh);opacity:0}
 #intro canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
 #intro.heat{background:var(--black)}
 #intro.heat canvas{display:block}
 #intro.heat svg{visibility:hidden}
 #intro path{fill:none;stroke:currentColor;stroke-width:26.5}
-@media(max-width:680px){#intro svg{width:86vw}}
+/* Narrow and upright screens get the stacked logo. The script uses the same condition */
+@media (max-width:680px) and (max-aspect-ratio:3/2),(max-aspect-ratio:4/5){#intro .wide{opacity:0}#intro .tall{opacity:1}}
 </style>
 <noscript><style>#intro{display:none}</style></noscript>
 </head>
 <body>
 <div id="intro" role="img" aria-label="STUP">
   <!-- Same geometry as the mp4. Neighbouring strokes overlap by a hair to hide seams -->
-  <svg viewBox="165.55 87.15 1285.3 327.3" aria-hidden="true">
+  <svg class="wide" viewBox="165.55 87.15 1285.3 327.3" aria-hidden="true">
     <path data-k="A" d="M171.5 401.2H413A74.7 76 0 0 0 413 249.2H253A74.2 74.4 0 0 1 253 100.4H834"/>
     <path data-k="U" d="M820.7 112.6V251A148 148 0 0 0 1116.7 251V87.15"/>
     <path data-k="P" d="M1129 100.4H1369A68.6 68.8 0 0 1 1437.6 169.2V169.8"/>
     <path data-k="Q" d="M1129 238H1369A68.6 68.8 0 0 0 1437.6 169.2V168.6"/>
     <path data-k="T" d="M651 112.6V414.4"/>
     <path data-k="L" d="M1116.7 251V412"/>
+  </svg>
+  <!-- Stacked version: one line from the top right through S, U and P, with T, the tail and the lower half of P branching off -->
+  <svg class="tall" viewBox="-.15 -.25 668.75 653.05" aria-hidden="true">
+    <path data-k="A" d="M668.6 13H87.5A74.4 74.4 0 0 0 87.5 161.8H246.5A76.3 76.3 0 0 1 246.5 314.4H19.3V491.9A147.95 147.95 0 0 0 315.2 491.9V340.9H568.4A68.6 68.6 0 0 1 637 409.5V410.1"/>
+    <path data-k="Q" d="M315.2 478.1H568.4A68.6 68.6 0 0 0 637 409.5V408.9"/>
+    <path data-k="T" d="M485.8 13V340.9"/>
+    <path data-k="L" d="M315.2 491V652.8"/>
   </svg>
   <canvas aria-hidden="true"></canvas>
 </div>
@@ -56,14 +65,23 @@ const LEAD=.1, DRAW=1.3, HOLD=0, LIFT=.8;
 const GIVE=.22, REACH=.28, CREEP=.1, RAMP=8;
 
 const intro=document.getElementById('intro'),site=document.getElementById('site'),root=document.documentElement;
-const paths=[...intro.querySelectorAll('path')],len={};
-for(const p of paths)len[p.dataset.k]=p.getTotalLength();
-const a=len.A,u=a+len.U,total=u+len.P,q=u-137.6;
-// [distance the pen has travelled when this stroke begins, relative speed]
-const plan={A:[0,1],U:[a,1],P:[u,1],Q:[q,len.Q/(total-q)],T:[a-196,1],L:[u-163.85,1]};
-const draw=s=>{
-  for(const p of paths){
-    const k=p.dataset.k,d=Math.min(len[k],(s-plan[k][0])*plan[k][1]);
+// ---- Two logos: the wide one, and a stacked one for narrow or upright screens ----
+const narrow=matchMedia('(max-width:680px) and (max-aspect-ratio:3/2),(max-aspect-ratio:4/5)');
+// For each stroke: [distance the pen has travelled when it begins, relative speed]
+const plans={
+  wide:len=>{const a=len.A,u=a+len.U,total=u+len.P,q=u-137.6;
+    return {total,A:[0,1],U:[a,1],P:[u,1],Q:[q,len.Q/(total-q)],T:[a-196,1],L:[u-163.85,1]}},
+  tall:len=>{const total=len.A,stem=total-361.6,q=stem-137.2;   // stem: the pen reaches the top of the P
+    return {total,A:[0,1],Q:[q,len.Q/(total-q)],T:[182.8,1],L:[stem-151,1]}}
+};
+const logos=['wide','tall'].map(name=>{
+  const svg=intro.querySelector('.'+name),paths=[...svg.querySelectorAll('path')],len={};
+  for(const p of paths)len[p.dataset.k]=p.getTotalLength();
+  return {svg,paths,len,plan:plans[name](len)};
+});
+const draw=part=>{
+  for(const {paths,len,plan} of logos)for(const p of paths){
+    const k=p.dataset.k,d=Math.min(len[k],(part*plan.total-plan[k][0])*plan[k][1]);
     p.style.visibility=d>0?'visible':'hidden';
     p.style.strokeDasharray=d>=len[k]?'none':`${Math.max(d,0)} ${len[k]+9}`;
   }
@@ -72,7 +90,7 @@ const draw=s=>{
 // ---- Heatmap version: a wave of heat crosses the screen and leaves the logo glowing.
 //      The logo is described in the shader as distances to its strokes, so it is sharp at any size ----
 const FRAG=`precision highp float;
-uniform vec2 size;uniform float scale,time,go;
+uniform vec2 size;uniform float scale,time,go,tall;uniform vec4 box;  // box: left, top, width, height of the logo
 const float HW=13.25;
 float edge,core;                       // distance to the outline, and to the stroke centre line
 void bar(vec2 p,vec2 a,vec2 b,vec2 pad){ // straight stroke; pad lengthens it a hair under its neighbour
@@ -86,6 +104,15 @@ void bend(vec2 p,vec2 c,vec2 r,vec2 dir){ // half circle bulging towards dir
 }
 void logo(vec2 p){
   edge=core=1e5;vec2 X=vec2(1,0),Y=vec2(0,1),O=vec2(0);
+  if(tall>.5){
+    bar(p,vec2(87.5,13),vec2(668.6,13),O);bend(p,vec2(87.5,87.4),vec2(74.4),-X);
+    bar(p,vec2(87.5,161.8),vec2(246.5,161.8),X);bend(p,vec2(246.5,238.1),vec2(76.3),X);
+    bar(p,vec2(6.05,314.4),vec2(247.5,314.4),O);bar(p,vec2(19.3,314.4),vec2(19.3,492.9),O);
+    bend(p,vec2(167.25,491.9),vec2(147.95),Y);bar(p,vec2(315.2,327.65),vec2(315.2,652.8),O);
+    bar(p,vec2(301.95,340.9),vec2(569.4,340.9),O);bend(p,vec2(568.4,409.5),vec2(68.6),X);
+    bar(p,vec2(315.2,478.1),vec2(569.4,478.1),O);bar(p,vec2(485.8,13),vec2(485.8,340.9),O);
+    return;
+  }
   bar(p,vec2(171.5,401.2),vec2(415,401.2),O);bend(p,vec2(413,325.2),vec2(74.7,76),X);
   bar(p,vec2(253,249.2),vec2(413,249.2),X);bend(p,vec2(253,174.8),vec2(74.2,74.4),-X);
   bar(p,vec2(252,100.4),vec2(834,100.4),O);bar(p,vec2(651,100.4),vec2(651,414.4),O);
@@ -104,9 +131,9 @@ vec3 ramp(float h){                    // black, navy, blue, sky, pale green, ye
 }
 void main(){
   vec2 px=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
-  vec2 p=(px-size*.5)*scale+vec2(808.2,250.8);
+  vec2 p=(px-size*.5)*scale+box.xy+box.zw*.5;
   logo(p);
-  vec2 n=(p-vec2(165.55,87.15))/vec2(1285.3,327.3); // 0..1 across the logo
+  vec2 n=(p-box.xy)/box.zw; // 0..1 across the logo
   float t=time*1.5;
   // slow swirl that keeps the colours moving
   float swirl=sin(n.x*7.-t*2.1+sin(n.y*2.6+t)*1.1)*.5+sin(n.x*3.1+n.y*2.2+t*1.3)*.5;
@@ -127,7 +154,7 @@ void main(){
 }`;
 const shader=(FRAG,uniforms)=>{
   const cv=intro.querySelector('canvas'),gl=cv.getContext('webgl',{alpha:false,antialias:false});
-  if(!gl)return null;
+  if(!gl||gl.isContextLost())return null;
   const pr=gl.createProgram();
   for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'],[gl.FRAGMENT_SHADER,FRAG]]){
     const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
@@ -150,30 +177,34 @@ const shader=(FRAG,uniforms)=>{
     gl.drawArrays(gl.TRIANGLES,0,3);
   };
 };
-const small=()=>innerWidth<=680;
 
 const heatmap=()=>{
   const show=shader(FRAG,(gl,at,w,h,t,go)=>{
-    gl.uniform1f(at('scale'),1285.3/(w*(small()?.86:.75)));
+    const {svg}=logos[+narrow.matches],b=svg.viewBox.baseVal;          // same place and size as the drawing
+    gl.uniform4f(at('box'),b.x,b.y,b.width,b.height);gl.uniform1f(at('tall'),+narrow.matches);
+    gl.uniform1f(at('scale'),b.width/(w*svg.getBoundingClientRect().width/innerWidth));
     gl.uniform1f(at('time'),t);gl.uniform1f(at('go'),go);
   });
   return show&&((t,p)=>show(t,p*p*(3-2*p)*.5+p*.5));   // gentler easing, so the colours can be seen shifting
 };
 
-// ---- First visit: the line drawing. After that, whichever one this browser did not play last. Adding #line or #heat to the address forces one ----
-const kinds=['line','heat'],forced=location.hash.slice(1);
-let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then it is a plain random pick
-const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
-let kind=kinds.includes(forced)?forced:fresh[Math.floor(Math.random()*fresh.length)],show=null;
-if(kind!=='line'){
-  intro.classList.add(kind);
-  show=heatmap();
-  if(!show){intro.classList.remove(kind);kind='line'}   // no WebGL: fall back to the line drawing
-}
-try{localStorage.setItem('stup-intro',kind)}catch{}
+// ---- First visit: the line drawing. After that one at random, never the one this browser played last (with two, they take turns).
+//      Adding #line or #heat to the address forces the first one ----
+const kinds=['line','heat'];
+let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then the first pick is plain random
+let show=null,glowing=null;
+intro.querySelector('canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();glowing=null});
+const choose=forced=>{
+  const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
+  let kind=kinds.includes(forced)?forced:fresh[Math.floor(Math.random()*fresh.length)];
+  intro.classList.toggle('heat',kind==='heat');
+  show=kind==='heat'?glowing||=heatmap():null;
+  if(kind==='heat'&&!show){intro.classList.remove('heat');kind='line'}   // no WebGL: fall back to the line drawing
+  previous=kind;try{localStorage.setItem('stup-intro',kind)}catch{}
+};
 const paint=t=>{
   const p=Math.min(1,Math.max(0,(t-LEAD)/DRAW));
-  if(show)show(t,p);else draw(total*ease(p));
+  if(show)show(t,p);else draw(ease(p));
 };
 
 // ---- Intro: draw, hold, lift. The sheet can be grabbed at any point until it is gone ----
@@ -182,10 +213,18 @@ const slide=ease, snap=v=>1-x(1-v);  // both exponential: slow-fast-slow on its 
 let t0,last,skip=false;
 let y=0,vel=0;      // sheet offset in px (0 = covering the screen, negative = lifted) and its speed
 let lift=null;      // {t,from,curve} while the sheet is moving away by itself
+let phase='play';   // play: the sheet covers the page; back: it is being scrolled into view again; gone
+let back=null;      // {at,last,touch,go,t,from} while it is on its way back
 let grab=null;      // {id,start,now,base,at,moved} while the user holds it
-const done=()=>{grab=null;intro.classList.remove('held');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
+const done=()=>{phase='gone';back=grab=null;intro.classList.remove('held');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
 const pull=d=>{const max=innerHeight*REACH;return Math.sign(d)*max*(1-1/(Math.abs(d)*GIVE/max+1))};
+const play=now=>{phase='play';back=lift=grab=null;skip=false;y=vel=0;t0=last=now;site.inert=true};
+const place=out=>{
+  intro.style.transform=`translateY(${y}px)`;
+  site.style.transform=`translateY(${(1-y/out)*18}vh)`;
+};
 const tick=now=>{
+  if(phase==='back')return comeBack(now);
   t0??=now;last??=now;
   const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100),was=y;  // 100px extra carries the shadow off screen too
   last=now;
@@ -206,13 +245,12 @@ const tick=now=>{
     y=lift.from+(out-lift.from)*lift.curve(v);
   }else y*=Math.exp(-14*dt);
   if(dt)vel=(y-was)/dt;
-  intro.style.transform=`translateY(${y}px)`;
-  site.style.transform=`translateY(${(1-y/out)*18}vh)`;
+  place(out);
   if(v===1||y<=out)return done();
   requestAnimationFrame(tick);
 };
 intro.addEventListener('pointerdown',e=>{
-  if(grab||e.button)return;
+  if(phase!=='play'||grab||e.button)return;
   e.preventDefault();
   try{intro.setPointerCapture(e.pointerId)}catch{}
   // a sheet caught in flight gives a little before it stops
@@ -230,9 +268,78 @@ const release=e=>{
   grab=null;intro.classList.remove('held');
 };
 for(const n of ['pointerup','pointercancel','lostpointercapture'])addEventListener(n,release);
-addEventListener('keydown',e=>{if(!intro.hidden&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();skip=true}});
+addEventListener('keydown',e=>{if(phase==='play'&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();skip=true}});
+
+// ---- Scrolling up from the top of the page pulls the sheet back down with a new animation.
+//      Past NUDGE (share of the screen height) it comes all the way, otherwise it slips away again.
+//      A wheel or trackpad scroll past FIRM doesn't wait for the scrolling to stop ----
+const NUDGE=.1, FIRM=.3;
+const comeBack=now=>{
+  const dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100);last=now;
+  if(back.go===null&&!back.touch&&now-back.last>140)settle(now);
+  if(back.go===null)y+=(back.at-y)*(1-Math.exp(-28*dt));
+  else{
+    const v=Math.min(1,(now-back.t)/1000/LIFT);
+    y=back.from+((back.go?0:out)-back.from)*snap(v);
+    if(v===1&&!back.go)return done();
+  }
+  if(y>-1)play(now);
+  paint(0);place(out);
+  requestAnimationFrame(tick);
+};
+const settle=now=>{back.go=back.at>-innerHeight*(1-NUDGE);back.t=now;back.from=y};
+const summon=touch=>{                  // the sheet waits just above the screen
+  phase='back';y=-(innerHeight+100);last=performance.now();
+  back={at:-innerHeight,last,touch,go:null};
+  choose();intro.hidden=false;root.classList.add('playing');
+  paint(0);place(y);requestAnimationFrame(tick);
+};
+const follow=d=>{back.at=Math.min(0,Math.max(-innerHeight,back.at+d));back.last=performance.now()};
+const atTop=()=>phase==='gone'&&scrollY<=0;
+
+// A scroll only counts if it starts at the top, so momentum from further down (or from before the sheet left) does nothing
+let wheeled=-1e9,armed=false,finger=null;
+const wheel=e=>{
+  if(e.ctrlKey)return;
+  if(e.timeStamp-wheeled>150)armed=atTop();
+  wheeled=e.timeStamp;
+  const d=-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
+  if(armed&&atTop()&&d>0){armed=false;summon(false)}   // once per scroll gesture
+  if(phase==='gone')return;
+  e.preventDefault();
+  if(phase==='back'&&back.go===null){
+    follow(d);
+    if(back.at>-innerHeight*(1-FIRM))settle(performance.now());
+  }
+};
+const touchstart=e=>{finger=e.touches.length===1&&atTop()?{y:e.touches[0].clientY,on:false}:null};
+const touchmove=e=>{
+  if(!finger||e.touches.length>1)return;
+  const at=e.touches[0].clientY,d=at-finger.y;
+  if(!finger.on){
+    if(d<0||!atTop()){finger=null;return}   // an ordinary scroll down the page
+    if(d===0)return;
+    finger.on=true;summon(true);
+  }
+  if(e.cancelable)e.preventDefault();
+  if(phase==='back'&&back.go===null)follow(d);
+  finger.y=at;
+};
+const touchend=()=>{if(finger?.on&&phase==='back'&&back.go===null)settle(performance.now());finger=null};
+const upKey=e=>{                       // the keys that scroll up do the same
+  if(!(['ArrowUp','PageUp','Home'].includes(e.key)||e.key===' '&&e.shiftKey)||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(!atTop()||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  e.preventDefault();summon(false);back.at=0;settle(performance.now());
+};
+
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)done();
-else{paint(0);site.inert=true;root.classList.add('playing');requestAnimationFrame(tick)}
+else{
+  addEventListener('wheel',wheel,{passive:false});
+  addEventListener('touchstart',touchstart,{passive:true});
+  addEventListener('touchmove',touchmove,{passive:false});
+  addEventListener('touchend',touchend);addEventListener('touchcancel',touchend);
+  addEventListener('keydown',upKey);
+  choose(location.hash.slice(1));paint(0);site.inert=true;root.classList.add('playing');requestAnimationFrame(tick)}
 }
 </script>
 </body>
