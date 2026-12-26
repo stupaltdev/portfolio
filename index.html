@@ -1,35 +1,370 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<title>STUP</title>
+<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap or glossy pink balloon letters lit in 3D, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits pick at random without repeating the last one. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-	h1 {
-  font-family: "Geist", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 750;
-  font-style: normal;
-	}
-	a.button {
-    padding: 1px 6px;
-    border: 1px outset buttonborder;
-    border-radius: 3px;
-    color: buttontext;
-    background-color: black;
-    color: white;
-    font-family: "Geist", sans-serif;
-  	font-optical-sizing: auto;
-  	font-weight: 400;
-  	font-style: normal;
-    text-decoration: none;
-}
+:root{color-scheme:light;--black:#000;--white:#fff}
+*{box-sizing:border-box}
+html,body{background:var(--white)}
+html.playing{overflow:hidden}
+body{margin:0;color:var(--black);overflow-x:clip}
+#site{min-height:100vh;min-height:100svh}
+
+/* Intro: a white sheet over everything, lifted away once the logo is drawn */
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:var(--white);color:var(--black);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform;box-shadow:0 -58px 70px 70px rgba(0,0,0,.35)}
+#intro.held{cursor:grabbing}
+#intro[hidden]{display:none}
+#intro svg{display:block;width:75vw}
+#intro canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
+#intro.heat{background:var(--black)}
+#intro.balloon{background:var(--white)}
+#intro:is(.heat,.balloon) canvas{display:block}
+#intro:is(.heat,.balloon) svg{visibility:hidden}
+#intro path{fill:none;stroke:currentColor;stroke-width:26.5}
+@media(max-width:680px){#intro svg{width:86vw}}
 </style>
+<noscript><style>#intro{display:none}</style></noscript>
+</head>
 <body>
+<div id="intro" role="img" aria-label="STUP">
+  <!-- Same geometry as the mp4. Neighbouring strokes overlap by a hair to hide seams -->
+  <svg viewBox="165.55 87.15 1285.3 327.3" aria-hidden="true">
+    <path data-k="A" d="M171.5 401.2H413A74.7 76 0 0 0 413 249.2H253A74.2 74.4 0 0 1 253 100.4H834"/>
+    <path data-k="U" d="M820.7 112.6V251A148 148 0 0 0 1116.7 251V87.15"/>
+    <path data-k="P" d="M1129 100.4H1369A68.6 68.8 0 0 1 1437.6 169.2V169.8"/>
+    <path data-k="Q" d="M1129 238H1369A68.6 68.8 0 0 0 1437.6 169.2V168.6"/>
+    <path data-k="T" d="M651 112.6V414.4"/>
+    <path data-k="L" d="M1116.7 251V412"/>
+  </svg>
+  <canvas aria-hidden="true"></canvas>
+</div>
 
+<main id="site">
+  <!-- Website content goes here -->
+</main>
 
-<h1>she was so happy to look a mess</h1>
-<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" class="button">This does nothing</a>
+<script>
+{
+// ---- Timing, in seconds ----
+const LEAD=.1, DRAW=1.3, HOLD=0, LIFT=.8, FLOAT=1.8;  // FLOAT replaces DRAW for the balloons
+// ---- Pulling the sheet: GIVE is how much it follows the pointer at first (1 = no resistance),
+//      REACH is the furthest it can ever be pulled, as a share of the screen height,
+//      CREEP is the top speed at which it slips away while held, in screen heights per second.
+//      Each hold starts at 0 and climbs exponentially to CREEP over RAMP seconds ----
+const GIVE=.22, REACH=.28, CREEP=.1, RAMP=8;
 
+const intro=document.getElementById('intro'),site=document.getElementById('site'),root=document.documentElement;
+const paths=[...intro.querySelectorAll('path')],len={};
+for(const p of paths)len[p.dataset.k]=p.getTotalLength();
+const a=len.A,u=a+len.U,total=u+len.P,q=u-137.6;
+// [distance the pen has travelled when this stroke begins, relative speed]
+const plan={A:[0,1],U:[a,1],P:[u,1],Q:[q,len.Q/(total-q)],T:[a-196,1],L:[u-163.85,1]};
+const draw=s=>{
+  for(const p of paths){
+    const k=p.dataset.k,d=Math.min(len[k],(s-plan[k][0])*plan[k][1]);
+    p.style.visibility=d>0?'visible':'hidden';
+    p.style.strokeDasharray=d>=len[k]?'none':`${Math.max(d,0)} ${len[k]+9}`;
+  }
+};
+
+// ---- Heatmap version: a wave of heat crosses the screen and leaves the logo glowing.
+//      The logo is described in the shader as distances to its strokes, so it is sharp at any size ----
+const FRAG=`precision highp float;
+uniform vec2 size;uniform float scale,time,go;
+const float HW=13.25;
+float edge,core;                       // distance to the outline, and to the stroke centre line
+void bar(vec2 p,vec2 a,vec2 b,vec2 pad){ // straight stroke; pad lengthens it a hair under its neighbour
+  vec2 h=abs(b-a)*.5+(a.x==b.x?vec2(HW,0):vec2(0,HW))+pad,q=abs(p-(a+b)*.5)-h;
+  edge=min(edge,length(max(q,0.))+min(max(q.x,q.y),0.));
+  vec2 d=b-a;core=min(core,length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)));
+}
+void bend(vec2 p,vec2 c,vec2 r,vec2 dir){ // half circle bulging towards dir
+  p-=c;if(dot(p,dir)<0.)return;
+  float d=abs(length(p*vec2(r.y/r.x,1))-r.y);edge=min(edge,d-HW);core=min(core,d);
+}
+void logo(vec2 p){
+  edge=core=1e5;vec2 X=vec2(1,0),Y=vec2(0,1),O=vec2(0);
+  bar(p,vec2(171.5,401.2),vec2(415,401.2),O);bend(p,vec2(413,325.2),vec2(74.7,76),X);
+  bar(p,vec2(253,249.2),vec2(413,249.2),X);bend(p,vec2(253,174.8),vec2(74.2,74.4),-X);
+  bar(p,vec2(252,100.4),vec2(834,100.4),O);bar(p,vec2(651,100.4),vec2(651,414.4),O);
+  bar(p,vec2(820.7,100.4),vec2(820.7,252),O);bend(p,vec2(968.7,251),vec2(148),Y);
+  bar(p,vec2(1116.7,87.15),vec2(1116.7,412),O);bar(p,vec2(1116.7,100.4),vec2(1370,100.4),O);
+  bend(p,vec2(1369,169.2),vec2(68.6,68.8),X);bar(p,vec2(1116.7,238),vec2(1370,238),O);
+}
+vec3 ramp(float h){                    // black, navy, blue, sky, pale green, yellow, orange, red
+  vec3 c=mix(vec3(0),vec3(.02,.05,.36),smoothstep(0.,.14,h));
+  c=mix(c,vec3(.06,.27,.95),smoothstep(.12,.3,h));
+  c=mix(c,vec3(.36,.74,.98),smoothstep(.3,.45,h));
+  c=mix(c,vec3(.80,.94,.76),smoothstep(.45,.57,h));
+  c=mix(c,vec3(1.,.87,.16),smoothstep(.57,.69,h));
+  c=mix(c,vec3(1.,.55,.05),smoothstep(.7,.83,h));
+  return mix(c,vec3(.93,.20,.07),smoothstep(.83,1.,h));
+}
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+  vec2 p=(px-size*.5)*scale+vec2(808.2,250.8);
+  logo(p);
+  vec2 n=(p-vec2(165.55,87.15))/vec2(1285.3,327.3); // 0..1 across the logo
+  float t=time*1.5;
+  // slow swirl that keeps the colours moving
+  float swirl=sin(n.x*7.-t*2.1+sin(n.y*2.6+t)*1.1)*.5+sin(n.x*3.1+n.y*2.2+t*1.3)*.5;
+  float front=mix(-.14,1.75,go)+.07*sin(n.y*3.+t*2.);
+  float seen=smoothstep(0.,.6,front-n.x);
+  float wave=exp(-pow((n.x-front+.22)/.2,2.))*smoothstep(1.75,1.2,front);
+  // inside the strokes: cool at the top, hot towards the bottom and the edges
+  float rim=smoothstep(.1,1.,core/HW);
+  float inside=.68+.3*(n.y-.5)+.2*swirl+.1*rim+.22*wave;
+  inside=max(inside,.51)*smoothstep(0.,.75,seen);
+  // around them: a wide haze that tightens into a blue halo
+  float out1=max(edge,0.),haze=exp(-out1/mix(160.,64.,seen));
+  float glow=haze*(.40*seen+.42*wave)+.05*haze*swirl*seen+.10*exp(-out1/9.)*seen;
+  float aa=clamp(.5-edge/scale,0.,1.);
+  float h=mix(glow,max(inside,glow),aa);
+  float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
+  gl_FragColor=vec4(ramp(clamp(h+grain*.022*smoothstep(0.,.08,h),0.,1.)),1);
+}`;
+// ---- Balloon version: inflated tubes standing in front of a white wall, lit in 3D.
+//      Every pixel gets a position, a surface direction and a depth, then is lit by a moving key light,
+//      a cool fill and a back light. Letters shadow themselves, each other and the wall ----
+const FRAG_BALLOON=`precision highp float;
+uniform vec2 size;uniform float scale;
+uniform vec4 pose[4];                  // x, y, rotation, inflation of S T U P
+uniform vec3 lamp;                     // key light position; x right, y down, z towards the viewer
+const float R=46.,WALL=-78.;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// Every piece gives x: distance to the centre line, y: how far along the tube we are
+vec2 seg(vec2 p,vec2 a,vec2 b,float s){vec2 d=b-a;float l=length(d),k=dot(p-a,d)/l;return vec2(length(p-a-d/l*clamp(k,0.,l)),s+k);}
+vec2 arc(vec2 p,vec2 c,float r,vec2 dir,vec2 from,float s){p-=c;if(dot(p,dir)<0.)return vec2(1e4,0);
+  return vec2(abs(length(p)-r),s+r*atan(dot(p,dir),dot(p,from)));}
+vec2 near(vec2 a,vec2 b){return a.x<b.x?a:b;}
+vec3 fuse(vec2 a,vec2 b){              // soft joint; z fades the folds out where two tubes meet
+  float k=30.,h=max(k-abs(a.x-b.x),0.)/k;vec2 n=near(a,b);
+  return vec3(n.x-h*h*k*.25,n.y,smoothstep(0.,44.,abs(a.x-b.x)));
+}
+vec3 tube(int i,vec2 p){
+  vec2 X=vec2(1,0),Y=vec2(0,1),d;
+  if(i==0){p+=vec2(132,150);
+    d=seg(p,vec2(8,300),vec2(190,300),0.);d=near(d,arc(p,vec2(190,225),75.,X,Y,182.));
+    d=near(d,seg(p,vec2(190,150),vec2(80,150),418.));d=near(d,arc(p,vec2(80,75),75.,-X,Y,528.));
+    return vec3(near(d,seg(p,vec2(80,0),vec2(256,0),764.)),1);}
+  if(i==1){p+=vec2(110,150);return fuse(seg(p,vec2(0),vec2(220,0),0.),seg(p,vec2(110,0),vec2(110,300),400.));}
+  if(i==2){p+=vec2(105,150);
+    d=seg(p,vec2(0),vec2(0,195),0.);d=near(d,arc(p,vec2(105,195),105.,Y,-X,195.));
+    return vec3(near(d,seg(p,vec2(210,195),vec2(210,0),525.)),1);}
+  p+=vec2(107,150);
+  d=seg(p,vec2(0),vec2(130,0),0.);d=near(d,arc(p,vec2(130,87),87.,X,-Y,130.));
+  return fuse(near(d,seg(p,vec2(130,174),vec2(0,174),403.)),seg(p,vec2(0),vec2(0,300),600.));
+}
+float fold(float n){n=2.*n-1.;return 1.-sqrt(n*n+.035);}
+vec2 letter(int i,vec2 p){             // x: distance to the centre line, y: height of the folds across the tube
+  vec3 d=tube(i,p);float e=i==0?1.7:i==1?4.3:i==2?8.1:12.4,s=d.y,v=d.x*d.x*.0004;
+  float a=fold(noise(vec2(s*.052+e*3.,v+e))),b=fold(noise(vec2(s*.098+e*5.,v*1.4+e)));
+  return vec2(d.x+(noise(vec2(s*.012+e*7.,e))-.5)*5.*d.z,
+    (a*a*3.4+b*b*1.1)*smoothstep(.40,.80,noise(vec2(s*.013+e,e)))*d.z);
+}
+vec4 at(int i){return i==0?pose[0]:i==1?pose[1]:i==2?pose[2]:pose[3];}
+float depth(int i){return i==0?14.:i==1?-22.:i==2?24.:-12.;}
+vec2 local(vec2 p,vec4 k){p-=k.xy;float c=cos(k.z),s=sin(k.z);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
+float shadow(vec3 P,int self){         // follow the ray to the lamp through the plane of every other letter
+  float lit=1.;
+  for(int j=0;j<4;j++){
+    if(j==self)continue;
+    float gap=depth(j)-P.z;if(gap<4.)continue;
+    vec4 k=at(j);vec2 q=local(P.xy+(lamp.xy-P.xy)*gap/(lamp.z-P.z),k);
+    if(dot(q,q)>100000.)continue;
+    float soft=5.+gap*.24;             // the further away the caster, the softer the edge
+    lit*=smoothstep(-soft,soft,tube(j,q).x-R*k.w);
+  }
+  return lit;
+}
+float gloss(vec3 n,vec3 h,float rough){float a=rough*rough,d=max(dot(n,h),0.);d=d*d*(a*a-1.)+1.;return a*a/(3.1416*d*d);}
+vec3 room(vec3 r){                     // what the shiny skin reflects: a pale studio, one long softbox overhead
+  vec3 c=mix(vec3(.62,.16,.40),vec3(.95,.90,1.),smoothstep(-.5,.7,-r.y));
+  float box=smoothstep(.20,.0,abs(r.y+.74)-.02)*smoothstep(.40,.0,abs(r.x)-.25)*step(0.,r.z+.2);
+  return c*.55+vec3(1.5)*box;
+}
+vec3 light(vec3 P,vec3 n,float key){
+  const vec3 V=vec3(0,0,1),SKIN=vec3(1.,.028,.235);
+  vec3 L=lamp-P,l=normalize(L),f=normalize(vec3(.75,.45,.5)),b=normalize(vec3(.25,-.75,-.45));
+  float fade=1.5/(1.+dot(L,L)/900000.),nl=dot(n,l),fres=.04+.96*pow(1.-max(n.z,0.),5.);
+  vec3 c=SKIN*(.17+.17*(.5-.5*n.y));                                    // light bouncing around the room
+  c+=SKIN*vec3(1.,.96,.94)*max(nl,0.)*key*fade*1.75;                    // key light
+  c+=vec3(.80,.015,.13)*pow(clamp(.5+.5*nl,0.,1.),2.)*.20;               // light soaking through the skin
+  c+=SKIN*vec3(.55,.60,1.)*max(dot(n,f),0.)*.26;                        // cool fill from the lower right
+  c+=vec3(1.,.40,.62)*pow(max(dot(n,b),0.),2.)*.55;                      // back light on the top edges
+  vec3 h=normalize(l+V);
+  c+=vec3(1.,.97,.95)*max(nl,0.)*key*fade*(gloss(n,h,.25)*.105+gloss(n,h,.50)*.13);
+  c+=vec3(.8,.85,1.)*gloss(n,normalize(f+V),.34)*.045;
+  return c+room(reflect(-V,n))*(fres*.75+.045);
+}
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),p=(px-size*.5)*scale;
+  float close=1e4;vec3 col=vec3(0);float cover=0.;
+  for(int o=0;o<4;o++){                // back to front: T, P, S, U
+    int i=o==0?1:o==1?3:o==2?0:2;
+    vec4 k=at(i);vec2 q=local(p,k);if(dot(q,q)>130000.)continue;
+    float r=R*k.w,e=max(1.2,scale);vec2 d=letter(i,q);
+    close=min(close,d.x-r);
+    if(d.x>r+scale)continue;
+    vec2 dx=letter(i,q+vec2(e,0)),dy=letter(i,q+vec2(0,e));
+    float c=clamp(d.x/r,0.,1.),up=sqrt(max(1.-c*c,.0004));
+    vec2 g=vec2(dx.x-d.x,dy.x-d.x)/e;g/=max(1.,length(g));
+    vec3 n=vec3(g*c,sqrt(max(1.-c*c*dot(g,g),.0004)));
+    n=normalize(vec3(n.xy-clamp(vec2(dx.y-d.y,dy.y-d.y)/e,-.8,.8)*1.1*(1.-.5*c*c),n.z));
+    float cs=cos(k.z),sn=sin(k.z);n.xy=vec2(cs*n.x-sn*n.y,sn*n.x+cs*n.y);
+    vec3 P=vec3(p,depth(i)+up*r),l=normalize(lamp-P);
+    float key=shadow(P,i);
+    if(dot(n,l)>0.)for(int m=1;m<7;m++){   // does another part of the same letter stand in the way?
+      vec3 Q=P+n*3.+l*float(m)*15.;float t=tube(i,local(Q.xy,k)).x;
+      if(t<r)key*=1.-smoothstep(0.,14.,sqrt(r*r-t*t)-(Q.z-depth(i)))*.85;
+    }
+    float a=clamp((r-d.x)/scale+.5,0.,1.);
+    col=mix(col,light(P,n,key),a);cover=max(cover,a);
+  }
+  col=pow(clamp(col*(2.51*col+.03)/(col*(2.43*col+.59)+.14),0.,1.),vec3(.4545));  // film curve, then screen gamma
+  // the wall: plain white, darkened only where the lamp is blocked and right behind the letters
+  float dark=(1.-shadow(vec3(p,WALL),-1))*.24+.09*exp(-max(close,0.)/26.);
+  vec3 wall=mix(vec3(1),vec3(.70,.32,.50),dark);
+  gl_FragColor=vec4(mix(wall,col,cover)+(hash(gl_FragCoord.xy)-.5)/200.,1);
+}`;
+
+const shader=(FRAG,uniforms)=>{
+  const cv=intro.querySelector('canvas'),gl=cv.getContext('webgl',{alpha:false,antialias:false});
+  if(!gl)return null;
+  const pr=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'],[gl.FRAGMENT_SHADER,FRAG]]){
+    const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(sh));return null}
+    gl.attachShader(pr,sh);
+  }
+  gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.linkProgram(pr);gl.useProgram(pr);
+  gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const at=n=>gl.getUniformLocation(pr,n);
+  return (...args)=>{
+    const d=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);
+    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+    gl.viewport(0,0,w,h);gl.uniform2f(at('size'),w,h);
+    uniforms(gl,at,w,h,...args);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  };
+};
+const small=()=>innerWidth<=680;
+
+const heatmap=()=>{
+  const show=shader(FRAG,(gl,at,w,h,t,go)=>{
+    gl.uniform1f(at('scale'),1285.3/(w*(small()?.86:.75)));
+    gl.uniform1f(at('time'),t);gl.uniform1f(at('go'),go);
+  });
+  return show&&((t,p)=>show(t,p*p*(3-2*p)*.5+p*.5));   // gentler easing, so the colours can be seen shifting
+};
+
+// ---- The key light sweeps across by itself, and follows the pointer once it moves ----
+let point=null;
+addEventListener('pointermove',e=>point=[e.clientX/innerWidth-.5,e.clientY/innerHeight-.5]);
+
+const balloons=()=>{
+  // resting x, y, tilt, and when each letter sets off (share of the whole float)
+  const L=[[-438,6,-.08,0],[-122,-20,.06,.16],[171,18,-.05,.07],[461,-12,.07,.22]];
+  let lamp=null,before=0;
+  return shader(FRAG_BALLOON,(gl,at,w,h,t,p)=>{
+    const k=Math.max(1240/(w*(small()?.88:.76)),420/(h*.7)),below=h*k/2+290;
+    const to=point?[point[0]*w*k,point[1]*h*k,460]:[640*Math.cos(t+1.2),-400+60*Math.sin(t*1.3),560];
+    const ease=1-Math.exp(-7*Math.min(.05,Math.max(0,t-before)));before=t;
+    lamp=lamp?lamp.map((v,i)=>v+(to[i]-v)*ease):to;
+    gl.uniform1f(at('scale'),k);gl.uniform3fv(at('lamp'),lamp);
+    gl.uniform4fv(at('pose[0]'),L.flatMap(([x,y,tilt,wait],i)=>{
+      const q=Math.min(1,Math.max(0,(p-wait)/(1-.22)))-1,up=1+2.1*q**3+1.1*q**2;   // rises, drifts a touch too high, sinks back
+      const left=1-Math.min(1,up),sway=Math.sin(t*2.1+i*1.9),bob=Math.sin(t*1.7+i*2.3);
+      return [x+sway*(5+60*left),y+bob*7+(1-up)*below,tilt+sway*.018+left*.5*(i%2?-1:1),.97+.03*Math.min(1,up)+.008*bob];
+    }));
+  });
+};
+
+// ---- First visit: the line drawing. After that one at random, never the one this browser played last. Adding #line, #heat or #balloon to the address forces one ----
+const kinds=['line','heat','balloon'],forced=location.hash.slice(1);
+let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then it is a plain random pick
+const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
+let kind=kinds.includes(forced)?forced:fresh[Math.floor(Math.random()*fresh.length)],show=null;
+if(kind!=='line'){
+  intro.classList.add(kind);
+  show=(kind==='heat'?heatmap:balloons)();
+  if(!show){intro.classList.remove(kind);kind='line'}   // no WebGL: fall back to the line drawing
+}
+try{localStorage.setItem('stup-intro',kind)}catch{}
+const SPAN=kind==='balloon'?FLOAT:DRAW;
+const paint=t=>{
+  const p=Math.min(1,Math.max(0,(t-LEAD)/SPAN));
+  if(show)show(t,p);else draw(total*ease(p));
+};
+
+// ---- Intro: draw, hold, lift. The sheet can be grabbed at any point until it is gone ----
+const x=t=>(2**(10*t)-1)/1023, ease=t=>t<.5?x(2*t)/2:1-x(2-2*t)/2;
+const slide=ease, snap=v=>1-x(1-v);  // both exponential: slow-fast-slow on its own, fast-then-slow when let go
+let t0,last,skip=false;
+let y=0,vel=0;      // sheet offset in px (0 = covering the screen, negative = lifted) and its speed
+let lift=null;      // {t,from,curve} while the sheet is moving away by itself
+let grab=null;      // {id,start,now,base,at,moved} while the user holds it
+const done=()=>{grab=null;intro.classList.remove('held');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
+const pull=d=>{const max=innerHeight*REACH;return Math.sign(d)*max*(1-1/(Math.abs(d)*GIVE/max+1))};
+const tick=now=>{
+  t0??=now;last??=now;
+  const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100),was=y;  // 100px extra carries the shadow off screen too
+  last=now;
+  paint(t);
+  const ready=skip||t>=LEAD+SPAN+HOLD;
+  let v=0;
+  if(grab){
+    if(ready){
+      grab.held+=dt;
+      grab.base-=CREEP*(2**(5*Math.min(1,grab.held/RAMP))-1)/31*innerHeight*dt;
+    }
+    const to=Math.min(0,grab.base+pull(grab.now-grab.start));
+    y+=(to-y)*(1-Math.exp(-22*dt));
+  }else if(ready){
+    // left alone it slides away; let go after a pull, it snaps away like stretched elastic
+    lift??={t,from:y,curve:y<-1?snap:slide};
+    v=Math.min(1,(t-lift.t)/LIFT);
+    y=lift.from+(out-lift.from)*lift.curve(v);
+  }else y*=Math.exp(-14*dt);
+  if(dt)vel=(y-was)/dt;
+  intro.style.transform=`translateY(${y}px)`;
+  site.style.transform=`translateY(${(1-y/out)*18}vh)`;
+  if(v===1||y<=out)return done();
+  requestAnimationFrame(tick);
+};
+intro.addEventListener('pointerdown',e=>{
+  if(grab||e.button)return;
+  e.preventDefault();
+  try{intro.setPointerCapture(e.pointerId)}catch{}
+  // a sheet caught in flight gives a little before it stops
+  grab={id:e.pointerId,start:e.clientY,now:e.clientY,base:y+Math.max(-60,vel*.03),at:e.timeStamp,held:0,moved:false,caught:!!lift};
+  lift=null;intro.classList.add('held');
+});
+addEventListener('pointermove',e=>{
+  if(grab?.id!==e.pointerId)return;
+  grab.now=e.clientY;
+  if(Math.abs(grab.now-grab.start)>5)grab.moved=true;
+});
+const release=e=>{
+  if(grab?.id!==e.pointerId)return;
+  if(e.type==='pointerup'&&!grab.moved&&!grab.caught&&e.timeStamp-grab.at<300)skip=true;  // a quick click still skips
+  grab=null;intro.classList.remove('held');
+};
+for(const n of ['pointerup','pointercancel','lostpointercapture'])addEventListener(n,release);
+addEventListener('keydown',e=>{if(!intro.hidden&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();skip=true}});
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)done();
+else{paint(0);site.inert=true;root.classList.add('playing');requestAnimationFrame(tick)}
+}
+</script>
 </body>
 </html>
