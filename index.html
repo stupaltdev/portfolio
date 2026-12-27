@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>STUP</title>
-<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing or a glowing blue-to-red heatmap, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits alternate between the two. Scrolling up from the page brings the sheet back with another animation. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
+<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap or a pencil sketch, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits pick another one at random, never the same twice in a row. Scrolling up from the page brings the sheet back with another animation. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light;--black:#000;--white:#fff}
@@ -21,8 +21,8 @@ body{margin:0;color:var(--black);overflow-x:clip}
 #intro .tall{width:min(72vw,64vh);opacity:0}
 #intro canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
 #intro.heat{background:var(--black)}
-#intro.heat canvas{display:block}
-#intro.heat svg{visibility:hidden}
+#intro.heat canvas,#intro.sketch canvas{display:block}
+#intro.heat svg,#intro.sketch svg{visibility:hidden}
 #intro path{fill:none;stroke:currentColor;stroke-width:26.5}
 /* Narrow and upright screens get the stacked logo. The script uses the same condition */
 @media (max-width:680px) and (max-aspect-ratio:3/2),(max-aspect-ratio:4/5){#intro .wide{opacity:0}#intro .tall{opacity:1}}
@@ -57,7 +57,7 @@ body{margin:0;color:var(--black);overflow-x:clip}
 <script>
 {
 // ---- Timing, in seconds ----
-const LEAD=.1, DRAW=1.3, HOLD=0, LIFT=.8;
+const LEAD=.1, DRAW={line:1.3,heat:1.3,sketch:2.75}, HOLD=0, LIFT=.8;
 // ---- Pulling the sheet: GIVE is how much it follows the pointer at first (1 = no resistance),
 //      REACH is the furthest it can ever be pulled, as a share of the screen height,
 //      CREEP is the top speed at which it slips away while held, in screen heights per second.
@@ -170,6 +170,7 @@ const shader=(FRAG,uniforms)=>{
   gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const at=n=>gl.getUniformLocation(pr,n);
   return (...args)=>{
+    gl.useProgram(pr);
     const d=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
     gl.viewport(0,0,w,h);gl.uniform2f(at('size'),w,h);
@@ -188,22 +189,178 @@ const heatmap=()=>{
   return show&&((t,p)=>show(t,p*p*(3-2*p)*.5+p*.5));   // gentler easing, so the colours can be seen shifting
 };
 
-// ---- First visit: the line drawing. After that one at random, never the one this browser played last (with two, they take turns).
-//      Adding #line or #heat to the address forces the first one ----
-const kinds=['line','heat'];
+// ---- Pencil version: guide lines, then loose outlines, then zigzag shading, along the same paths as the line drawing.
+//      The strokes are drawn on three hidden canvases that take turns, which gives the jitter of hand-drawn animation.
+//      Three layers of pencil share each canvas as red, green and blue; the shader adds them up and applies the paper grain ----
+const PAPER=`precision highp float;
+uniform vec2 size;uniform vec4 area;uniform float grain,turn;uniform sampler2D marks;  // area: where the drawing sits, in pixels
+float dice(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float cloud(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(dice(i),dice(i+vec2(1,0)),f.x),mix(dice(i+vec2(0,1)),dice(i+vec2(1,1)),f.x),f.y)-.5;
+}
+float tooth(vec2 p){return 4.4*(.83*cloud(p/1.9)+.55*cloud(p/4.3+71.));}
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),uv=(px-area.xy)/area.zw,p=px/grain;
+  vec3 m=1.-.9*texture2D(marks,uv).rgb;
+  float ink=(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)?0.:1.-m.r*m.g*m.b;
+  if(ink>0.){
+    float rough=tooth(p)*.65+tooth(p+turn*vec2(37,53))*.35;
+    ink*=clamp(.62+(ink*1.5-.5-rough*.42)/1.05,0.,1.);
+  }
+  gl_FragColor=vec4(mix(vec3(1),vec3(.173,.173,.188),ink),1);
+}`;
+const HW=13.25, EDGE=70;                 // half a stroke, and room around the logo for the guide lines, in logo units
+const setups={
+  wide:{order:['A0','T0','U0','L0','P0','Q0'],caps:{A0:'a',T0:'b',L0:'b'},
+    across:[87.15,249.2,414.45],down:[651,820.7,1116.7],
+    round:[[253,174.8,87.65],[413,325.2,88.75],[968.7,251,161.25],[1369,169.2,81.95]]},
+  tall:{order:['A0','T0','A1','L0','A2','Q0'],caps:{A0:'a',L0:'b'},
+    across:[-.25,175.05,327.65,491.35],down:[19.3,315.2,485.8],
+    round:[[87.5,87.4,87.65],[246.5,238.1,89.55],[167.25,491.9,161.2],[568.4,409.5,81.85]]}
+};
+const sketchPlan=({svg,paths},name)=>{   // every pencil stroke: {c: colour channel, q: points, w: width, a,z: start and end}
+  let seed=7;                            // same drawing every time; change it for another hand
+  const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const bell=()=>(rnd()+rnd()+rnd()+rnd()-2)*1.73, between=(a,b)=>a+(b-a)*rnd();
+  const wander=every=>{const k=[];return i=>{const n=i/every|0,f=i/every-n,g=f*f*(3-2*f);while(k.length<n+2)k.push(bell()*.5);return k[n]*(1-g)+k[n+1]*g}};
+  const hyp=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
+  const resample=(q,step)=>{             // evenly spaced points along q
+    const at=[0];for(let i=1;i<q.length;i++)at.push(at[i-1]+hyp(q[i-1],q[i]));
+    const all=at[at.length-1],n=Math.max(3,Math.round(all/step)+1),out=[];
+    for(let i=0,j=1;i<n;i++){
+      const d=all*i/(n-1);while(j<q.length-1&&at[j]<d)j++;
+      const f=(d-at[j-1])/(at[j]-at[j-1]||1);out.push([0,1].map(k=>q[j-1][k]+(q[j][k]-q[j-1][k])*f));
+    }
+    return out;
+  };
+  const normals=q=>q.map((_,i)=>{const a=q[Math.max(0,i-1)],b=q[Math.min(q.length-1,i+1)],l=hyp(a,b)||1;return[(a[1]-b[1])/l,(b[0]-a[0])/l]});
+  const longer=(q,a,b)=>{                // lengthen both ends
+    const go=(p,from,d)=>{const l=hyp(from,p)||1;return[p[0]+(p[0]-from[0])/l*d,p[1]+(p[1]-from[1])/l*d]},n=q.length;
+    return [...a?[go(q[0],q[1],a)]:[],...q,...b?[go(q[n-1],q[n-2],b)]:[]];
+  };
+  // centre lines, cut at the hard corners
+  const part={};
+  for(const path of paths){
+    const len=path.getTotalLength(),n=Math.max(4,Math.round(len/4)),q=[];
+    for(let i=0;i<=n;i++){const p=path.getPointAtLength(len*i/n);q.push([p.x,p.y])}
+    let from=0,k=0;const id=path.dataset.k;
+    const way=i=>Math.atan2(q[i+1][1]-q[i][1],q[i+1][0]-q[i][0]);
+    for(let i=1;i<n-1;i++)if(i-from>3&&n-i>4&&Math.abs(Math.sin((way(i+1)-way(i-1))/2))>.4){
+      part[id+k++]=longer(q.slice(from,i+1),from?HW:0,HW);from=i+1;i+=2;
+    }
+    part[id+k]=longer(q.slice(from),from?HW:0,0);
+  }
+  const strokes=[];
+  const stage=(items,from,to)=>{
+    const cost=items.map(s=>Math.max(60,s.q.length*s.step)**.8),all=cost.reduce((a,b)=>a+b);let t=from;
+    items.forEach((s,i)=>{const d=cost[i]/all*(to-from);s.a=t;s.z=t+d*.92;t+=d;strokes.push(s)});
+  };
+  const loose=(line,c,press,w,wob,tilt)=>{ // one hand-drawn pass along a line
+    const q=resample(line,4.5),n=q.length,N=normals(q),sway=wander(30),push=wander(14),a=bell()*tilt,b=bell()*tilt;
+    return {c,w,step:4.5,q:q.map((p,i)=>{
+      const o=sway(i)*wob+a+(b-a)*i/(n-1),taper=Math.min(1,(i+2)/7,(n+1-i)/7);
+      return [p[0]+N[i][0]*o,p[1]+N[i][1]*o,press*taper*(1+.22*push(i))];
+    })};
+  };
+  const {order,caps,across,down,round}=setups[name],{x,y,width,height}=svg.viewBox.baseVal,list=order.map(k=>[part[k],caps[k]]);
+  // 1. guides
+  stage([
+    ...across.map(v=>loose([[x-between(40,62),v],[x+width+between(35,62),v]],0,.4,1.8,2.7,4)),
+    ...down.map(v=>loose([[v,y-45],[v,y+height+45]],0,.38,1.8,2.3,4)),
+    ...round.map(([cx,cy,rad])=>{const s=between(0,6.28),q=[];for(let a=0;a<7;a+=.05)q.push([cx+rad*Math.cos(s+a),cy+rad*Math.sin(s+a)]);return loose(q,0,.38,1.8,3,5)})
+  ],0,.65);
+  // 2. outlines: both edges in overlapping pieces, gone over twice
+  const lines=[];
+  for(const [q,cap] of list){
+    const N=normals(q);
+    for(const side of [HW,-HW]){
+      const e=resample(q.map((p,i)=>[p[0]+N[i][0]*side,p[1]+N[i][1]*side]),4),k=Math.ceil(e.length/94);
+      for(let i=0;i<k;i++){
+        const m=longer(e.slice(Math.max(0,Math.floor(e.length*i/k)-2),Math.ceil(e.length*(i+1)/k)+2),i?0:between(4,18),i<k-1?0:between(4,18));
+        lines.push(loose(m,0,.8,2.4,3,2.3),loose(m,2,.58,2,4.1,3.7));
+      }
+    }
+    if(cap){const i=cap==='a'?0:q.length-1,[p,n]=[q[i],N[i]],r=HW*1.15;lines.push(loose([[p[0]-n[0]*r,p[1]-n[1]*r],[p[0]+n[0]*r,p[1]+n[1]*r]],0,.8,2.4,.7,.9))}
+  }
+  stage(lines,.4,1.65);
+  // 3. shading: two zigzags along each stroke, then a few long strokes to darken it
+  const zigzag=(line,c,step,press,w,lean)=>{
+    const q=resample(line,step),N=normals(q),push=wander(25);
+    const z=resample(q.map((p,i)=>{
+      const s=i%2?1:-1,o=s*HW*(.9+.13*bell()),l=s*lean+bell();
+      return [p[0]+N[i][0]*o+N[i][1]*l,p[1]+N[i][1]*o-N[i][0]*l];
+    }),6);
+    return {c,w,step:6,q:z.map((p,i)=>[p[0],p[1],press*(1+.25*push(i))])};
+  };
+  stage(list.map(([q])=>zigzag(q,1,3.9,.76,2.8,6)),1.05,2.2);
+  stage(list.map(([q])=>zigzag(q,2,5,.7,2.6,-5.4)),1.4,2.55);
+  stage(list.flatMap(([q])=>[0,1,2].map(()=>{const o=between(-.7,.7)*HW,N=normals(q);
+    return loose(q.map((p,i)=>[p[0]+N[i][0]*o,p[1]+N[i][1]*o]),0,.5,3.2,2.7,2.7)})),2,2.75);
+  for(const s of strokes){
+    s.shift=[0,1,2].map(()=>[rnd()*6.28,rnd()*6.28,bell()*.5,bell()*.5]);
+    s.top=Math.max(...s.q.map(p=>p[2]));
+  }
+  return strokes;
+};
+const sketch=()=>{
+  const plans={},sheets=[0,1,2].map(()=>({cv:document.createElement('canvas'),done:[],fresh:true}));
+  let state='',was=0;
+  const show=shader(PAPER,(gl,at,w,h,t)=>{
+    const name=narrow.matches?'tall':'wide',logo=logos[+narrow.matches],b=logo.svg.viewBox.baseVal;
+    const plan=plans[name]||=sketchPlan(logo,name);
+    const k=w*logo.svg.getBoundingClientRect().width/innerWidth/b.width;        // pixels per logo unit
+    const W=Math.ceil((b.width+2*EDGE)*k),H=Math.ceil((b.height+2*EDGE)*k),now=[name,W,H].join();
+    if(now!==state||t<was)for(const s of sheets){                            // new size or a new run: clean paper
+      s.cv.width=W;s.cv.height=H;s.done=[];s.fresh=true;
+      s.g=s.cv.getContext('2d');s.g.fillStyle='#000';s.g.fillRect(0,0,W,H);
+      s.g.setTransform(k,0,0,k,(EDGE-b.x)*k,(EDGE-b.y)*k);
+      s.g.globalCompositeOperation='lighten';s.g.lineCap=s.g.lineJoin='round';
+    }
+    state=now;was=t;
+    const turn=Math.floor(t*12)%3,sheet=sheets[turn],g=sheet.g;
+    plan.forEach((s,n)=>{                                                      // add what has been drawn since this sheet's last turn
+      const u=Math.min(1,(t-LEAD-s.a)/(s.z-s.a)),last=s.q.length-1;if(u<=0)return;
+      const to=Math.round((u*u*(3-2*u)*.6+u*.4)*last);let i=sheet.done[n]||0;if(to<=i)return;
+      const [p1,p2,dx,dy]=s.shift[turn],spot=i=>[s.q[i][0]+Math.sin(i*.11+p1)*.7+dx,s.q[i][1]+Math.cos(i*.13+p2)*.7+dy];
+      for(;i<to;i++){
+        const press=Math.min(1,Math.max(0,s.q[i][2])),v=[0,0,0];v[s.c]=Math.round(press*255);
+        g.strokeStyle=`rgb(${v})`;g.lineWidth=s.w*(.65+.45*press/s.top);
+        g.beginPath();g.moveTo(...spot(i));g.lineTo(...spot(i+1));g.stroke();
+      }
+      sheet.done[n]=to;sheet.fresh=true;
+    });
+    gl.activeTexture(gl.TEXTURE0+turn);
+    if(!sheet.tex){
+      gl.bindTexture(gl.TEXTURE_2D,sheet.tex=gl.createTexture());
+      for(const wrap of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,wrap,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    }
+    if(sheet.fresh){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,sheet.cv);sheet.fresh=false}
+    gl.uniform1i(at('marks'),turn);gl.uniform1f(at('turn'),turn);
+    gl.uniform4f(at('area'),(w-W)/2,(h-H)/2,W,H);
+    gl.uniform1f(at('grain'),Math.max(1,k/1.12));
+  });
+  return show&&(t=>show(t));
+};
+
+// ---- First visit: the line drawing. After that one at random, never the one this browser played last.
+//      Adding #line, #heat or #sketch to the address forces the first one ----
+const kinds=['line','heat','sketch'], makers={heat:heatmap,sketch};
 let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then the first pick is plain random
-let show=null,glowing=null;
-intro.querySelector('canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();glowing=null});
+let show=null,span=DRAW.line,ready={};       // ready: the canvas versions that have been set up
+intro.querySelector('canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();ready={}});
 const choose=forced=>{
   const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
   let kind=kinds.includes(forced)?forced:fresh[Math.floor(Math.random()*fresh.length)];
-  intro.classList.toggle('heat',kind==='heat');
-  show=kind==='heat'?glowing||=heatmap():null;
-  if(kind==='heat'&&!show){intro.classList.remove('heat');kind='line'}   // no WebGL: fall back to the line drawing
+  show=null;
+  for(const k in makers)intro.classList.toggle(k,k===kind);              // the canvas needs its size before it is set up
+  if(makers[kind]&&!(show=ready[kind]||=makers[kind]())){intro.classList.remove(kind);kind='line'}   // no WebGL: fall back to the line drawing
+  span=DRAW[kind];
   previous=kind;try{localStorage.setItem('stup-intro',kind)}catch{}
 };
 const paint=t=>{
-  const p=Math.min(1,Math.max(0,(t-LEAD)/DRAW));
+  const p=Math.min(1,Math.max(0,(t-LEAD)/span));
   if(show)show(t,p);else draw(ease(p));
 };
 
@@ -229,16 +386,16 @@ const tick=now=>{
   const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100),was=y;  // 100px extra carries the shadow off screen too
   last=now;
   paint(t);
-  const ready=skip||t>=LEAD+DRAW+HOLD;
+  const drawn=skip||t>=LEAD+span+HOLD;
   let v=0;
   if(grab){
-    if(ready){
+    if(drawn){
       grab.held+=dt;
       grab.base-=CREEP*(2**(5*Math.min(1,grab.held/RAMP))-1)/31*innerHeight*dt;
     }
     const to=Math.min(0,grab.base+pull(grab.now-grab.start));
     y+=(to-y)*(1-Math.exp(-22*dt));
-  }else if(ready){
+  }else if(drawn){
     // left alone it slides away; let go after a pull, it snaps away like stretched elastic
     lift??={t,from:y,curve:y<-1?snap:slide};
     v=Math.min(1,(t-lift.t)/LIFT);
