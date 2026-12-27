@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>STUP</title>
-<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap or a pencil sketch, then lifts away like a sheet to show an empty white page. The first visit shows the line drawing; later visits pick another one at random, never the same twice in a row. Scrolling up from the page brings the sheet back with another animation. The sheet can be grabbed and pulled, and a click or key press skips it. Also known as a splash screen or logo reveal.">
+<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap, a pencil sketch or lowercase black type on lime green in the style of the brat album cover, then waits with an arrow and the words swipe up to learn more. Swiping up lifts it away like a sheet to show a white page, empty except for a faint line at the top inviting visitors to scroll back up for more animations. The first visit shows the line drawing; later visits pick another one at random, never the same twice in a row. Scrolling up from the page brings the sheet back with another animation. Scrolling, clicking or a key press lifts it too. Also known as a splash screen or logo reveal.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400&display=swap">
 <style>
 :root{color-scheme:light;--black:#000;--white:#fff}
 *{box-sizing:border-box}
@@ -12,27 +15,46 @@ html,body{background:var(--white);overscroll-behavior-y:none}
 html.playing{overflow:hidden}
 body{margin:0;color:var(--black);overflow-x:clip}
 #site{min-height:100vh;min-height:100svh}
+#again{margin:0;padding:calc(env(safe-area-inset-top) + 20px) 20px 0;text-align:center;font:400 14px/1.4 Geist,system-ui,sans-serif;color:#767676}
+@media (prefers-reduced-motion:reduce){#again{display:none}}   /* no animations to go back to */
 
-/* Intro: a white sheet over everything, lifted away once the logo is drawn */
+/* Intro: a white sheet over everything. Once the logo is drawn it waits to be swiped away */
 #intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:var(--white);color:var(--black);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform;box-shadow:0 -58px 70px 70px rgba(0,0,0,.35)}
 #intro.held{cursor:grabbing}
 #intro[hidden]{display:none}
-#intro svg{grid-area:1/1;display:block;width:75vw}
+#intro .logo{grid-area:1/1;display:block;width:75vw}
 #intro .tall{width:min(72vw,64vh);opacity:0}
 #intro canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
 #intro.heat{background:var(--black)}
 #intro.heat canvas,#intro.sketch canvas{display:block}
-#intro.heat svg,#intro.sketch svg{visibility:hidden}
-#intro path{fill:none;stroke:currentColor;stroke-width:26.5}
+#intro.heat .logo,#intro.sketch .logo,#intro.brat .logo{opacity:0}
+#intro .logo path{fill:none;stroke:currentColor;stroke-width:26.5}
+/* brat version: Arial Narrow, or Arial squeezed to the same width where that isn't installed. Sizes are taken from the cover */
+@font-face{font-family:Squeezed;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),url(https://fonts.gstatic.com/s/arimo/v36/P5sfzZCDf9_T_3cV7NCUECyoxNk37cxcABrBdwcoaaQw.woff2) format("woff2")}
+#brat{display:none;grid-area:1/1;font:400 36.8vmin/1 "Arial Narrow",ArialNarrow,sans-serif;color:var(--black);filter:blur(.008em);translate:0 -.12em}
+#brat.squeezed{font-family:Squeezed,Arial,sans-serif;transform:scaleX(.82)}
+#brat i{font-style:normal;visibility:hidden}
+#intro.brat{background:#8ace00}
+#intro.brat #brat{display:block}
+/* The prompt under the logo */
+#prompt{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + clamp(16px,5vh,48px));transform:translate(-50%,8px);display:grid;justify-items:center;gap:10px;padding:8px 16px;border:0;border-radius:8px;background:none;color:inherit;font:400 16px/1.25 Geist,system-ui,sans-serif;white-space:nowrap;cursor:inherit;opacity:0;visibility:hidden}
+#intro.heat #prompt{color:var(--white)}
+#intro.ready #prompt{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .5s,transform .7s cubic-bezier(.16,1,.3,1)}
+#prompt:focus-visible{outline:2px solid;outline-offset:2px}
+#prompt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}
+#intro.ready #prompt svg{animation:nudge 1.8s cubic-bezier(.87,0,.13,1) infinite alternate}
+@keyframes nudge{to{transform:translateY(-7px)}}
+.name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* Narrow and upright screens get the stacked logo. The script uses the same condition */
 @media (max-width:680px) and (max-aspect-ratio:3/2),(max-aspect-ratio:4/5){#intro .wide{opacity:0}#intro .tall{opacity:1}}
 </style>
-<noscript><style>#intro{display:none}</style></noscript>
+<noscript><style>#intro,#again{display:none}</style></noscript>
 </head>
 <body>
-<div id="intro" role="img" aria-label="STUP">
+<div id="intro">
+  <h1 class="name">STUP</h1>
   <!-- Same geometry as the mp4. Neighbouring strokes overlap by a hair to hide seams -->
-  <svg class="wide" viewBox="165.55 87.15 1285.3 327.3" aria-hidden="true">
+  <svg class="logo wide" viewBox="165.55 87.15 1285.3 327.3" aria-hidden="true">
     <path data-k="A" d="M171.5 401.2H413A74.7 76 0 0 0 413 249.2H253A74.2 74.4 0 0 1 253 100.4H834"/>
     <path data-k="U" d="M820.7 112.6V251A148 148 0 0 0 1116.7 251V87.15"/>
     <path data-k="P" d="M1129 100.4H1369A68.6 68.8 0 0 1 1437.6 169.2V169.8"/>
@@ -41,30 +63,39 @@ body{margin:0;color:var(--black);overflow-x:clip}
     <path data-k="L" d="M1116.7 251V412"/>
   </svg>
   <!-- Stacked version: one line from the top right through S, U and P, with T, the tail and the lower half of P branching off -->
-  <svg class="tall" viewBox="-.15 -.25 668.75 653.05" aria-hidden="true">
+  <svg class="logo tall" viewBox="-.15 -.25 668.75 653.05" aria-hidden="true">
     <path data-k="A" d="M668.6 13H87.5A74.4 74.4 0 0 0 87.5 161.8H246.5A76.3 76.3 0 0 1 246.5 314.4H19.3V491.9A147.95 147.95 0 0 0 315.2 491.9V340.9H568.4A68.6 68.6 0 0 1 637 409.5V410.1"/>
     <path data-k="Q" d="M315.2 478.1H568.4A68.6 68.6 0 0 0 637 409.5V408.9"/>
     <path data-k="T" d="M485.8 13V340.9"/>
     <path data-k="L" d="M315.2 491V652.8"/>
   </svg>
   <canvas aria-hidden="true"></canvas>
+  <div id="brat" aria-hidden="true"><i>s</i><i>t</i><i>u</i><i>p</i></div>
+  <button id="prompt" type="button">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5V3M4 9l6-6 6 6"/></svg>
+    swipe up to learn more
+  </button>
 </div>
 
 <main id="site">
+  <p id="again">scroll back up to see more animations</p>
   <!-- Website content goes here -->
 </main>
 
 <script>
 {
 // ---- Timing, in seconds ----
-const LEAD=.1, DRAW={line:1.3,heat:1.3,sketch:2.75}, HOLD=0, LIFT=.8;
-// ---- Pulling the sheet: GIVE is how much it follows the pointer at first (1 = no resistance),
+const LEAD=.1, DRAW={line:1.3,heat:1.3,sketch:2.75, brat:.65}, HOLD=0, LIFT=.8;
+// ---- Swiping the sheet away: a swipe counts past SWIPE (share of the screen height) or FLICK (screen heights per second),
+//      a wheel or trackpad scroll past SCROLL pixels ----
+const SWIPE=.12, FLICK=.5, SCROLL=30;
+// ---- Pulling the sheet while the logo is still being drawn, or catching it as it leaves: GIVE is how much it follows the pointer at first (1 = no resistance),
 //      REACH is the furthest it can ever be pulled, as a share of the screen height,
-//      CREEP is the top speed at which it slips away while held, in screen heights per second.
+//      CREEP is the top speed at which a caught sheet slips away while held, in screen heights per second.
 //      Each hold starts at 0 and climbs exponentially to CREEP over RAMP seconds ----
 const GIVE=.22, REACH=.28, CREEP=.1, RAMP=8;
 
-const intro=document.getElementById('intro'),site=document.getElementById('site'),root=document.documentElement;
+const intro=document.getElementById('intro'),prompt=document.getElementById('prompt'),site=document.getElementById('site'),root=document.documentElement;
 // ---- Two logos: the wide one, and a stacked one for narrow or upright screens ----
 const narrow=matchMedia('(max-width:680px) and (max-aspect-ratio:3/2),(max-aspect-ratio:4/5)');
 // For each stroke: [distance the pen has travelled when it begins, relative speed]
@@ -344,11 +375,20 @@ const sketch=()=>{
   return show&&(t=>show(t));
 };
 
+// ---- brat version: the word is typed one letter at a time, with the slightly uneven rhythm of real typing ----
+const KEYS=[.1,.22,.31,.45];             // when each letter lands, in seconds
+const typed=()=>{
+  const word=document.getElementById('brat'),letters=[...word.children],g=document.createElement('canvas').getContext('2d');
+  const wide=font=>{g.font=`100px ${font}`;return g.measureText('stup').width};
+  word.classList.toggle('squeezed',['monospace','serif'].every(f=>['"Arial Narrow"','ArialNarrow'].every(n=>wide(`${n},${f}`)===wide(f))));
+  return t=>letters.forEach((l,i)=>l.style.visibility=t>=LEAD+KEYS[i]?'visible':'hidden');
+};
+
 // ---- First visit: the line drawing. After that one at random, never the one this browser played last.
-//      Adding #line, #heat or #sketch to the address forces the first one ----
-const kinds=['line','heat','sketch'], makers={heat:heatmap,sketch};
+//      Adding #line, #heat, #sketch or #brat to the address forces the first one ----
+const kinds=['line','heat','sketch','brat'], makers={heat:heatmap,sketch,brat:typed};
 let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then the first pick is plain random
-let show=null,span=DRAW.line,ready={};       // ready: the canvas versions that have been set up
+let show=null,span=DRAW.line,ready={};       // ready: the versions that have been set up
 intro.querySelector('canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();ready={}});
 const choose=forced=>{
   const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
@@ -364,18 +404,20 @@ const paint=t=>{
   if(show)show(t,p);else draw(ease(p));
 };
 
-// ---- Intro: draw, hold, lift. The sheet can be grabbed at any point until it is gone ----
+// ---- Intro: draw, wait for a swipe, lift. The sheet can be grabbed at any point until it is gone ----
 const x=t=>(2**(10*t)-1)/1023, ease=t=>t<.5?x(2*t)/2:1-x(2-2*t)/2;
-const slide=ease, snap=v=>1-x(1-v);  // both exponential: slow-fast-slow on its own, fast-then-slow when let go
-let t0,last,skip=false;
+const slide=ease, snap=v=>1-x(1-v);  // both exponential: slow-fast-slow after a click or key, fast-then-slow after a swipe or scroll
+let t0,last,drawn=false;
 let y=0,vel=0;      // sheet offset in px (0 = covering the screen, negative = lifted) and its speed
-let lift=null;      // {t,from,curve} while the sheet is moving away by itself
+let lift=null;      // {t,from,curve} while the sheet is moving away; t is null until the next frame
 let phase='play';   // play: the sheet covers the page; back: it is being scrolled into view again; gone
 let back=null;      // {at,last,touch,go,t,from} while it is on its way back
 let grab=null;      // {id,start,now,base,at,moved} while the user holds it
-const done=()=>{phase='gone';back=grab=null;intro.classList.remove('held');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
+const done=()=>{phase='gone';back=grab=null;intro.classList.remove('held','ready');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
 const pull=d=>{const max=innerHeight*REACH;return Math.sign(d)*max*(1-1/(Math.abs(d)*GIVE/max+1))};
-const play=now=>{phase='play';back=lift=grab=null;skip=false;y=vel=0;t0=last=now;site.inert=true};
+let scrolled=0;     // how far the wheel has gone since the prompt appeared
+const leave=curve=>{if(phase==='play'&&!lift)lift={t:null,from:y,curve}};
+const play=now=>{phase='play';back=lift=grab=null;drawn=false;scrolled=0;y=vel=0;t0=last=now;site.inert=true};
 const place=out=>{
   intro.style.transform=`translateY(${y}px)`;
   site.style.transform=`translateY(${(1-y/out)*18}vh)`;
@@ -386,18 +428,19 @@ const tick=now=>{
   const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100),was=y;  // 100px extra carries the shadow off screen too
   last=now;
   paint(t);
-  const drawn=skip||t>=LEAD+span+HOLD;
+  if(!drawn&&t>=LEAD+span+HOLD){drawn=true;intro.classList.add('ready')}
   let v=0;
   if(grab){
-    if(drawn){
+    const d=grab.now-grab.start;
+    if(grab.caught){
       grab.held+=dt;
       grab.base-=CREEP*(2**(5*Math.min(1,grab.held/RAMP))-1)/31*innerHeight*dt;
     }
-    const to=Math.min(0,grab.base+pull(grab.now-grab.start));
-    y+=(to-y)*(1-Math.exp(-22*dt));
-  }else if(drawn){
-    // left alone it slides away; let go after a pull, it snaps away like stretched elastic
-    lift??={t,from:y,curve:y<-1?snap:slide};
+    // once the logo is drawn the sheet follows a swipe up exactly; otherwise it resists
+    const to=Math.min(0,grab.base+(drawn&&!grab.caught&&d<0?d:pull(d)));
+    y+=(to-y)*(1-Math.exp(-(drawn&&!grab.caught?45:22)*dt));
+  }else if(lift){
+    lift.t??=t;
     v=Math.min(1,(t-lift.t)/LIFT);
     y=lift.from+(out-lift.from)*lift.curve(v);
   }else y*=Math.exp(-14*dt);
@@ -411,7 +454,7 @@ intro.addEventListener('pointerdown',e=>{
   e.preventDefault();
   try{intro.setPointerCapture(e.pointerId)}catch{}
   // a sheet caught in flight gives a little before it stops
-  grab={id:e.pointerId,start:e.clientY,now:e.clientY,base:y+Math.max(-60,vel*.03),at:e.timeStamp,held:0,moved:false,caught:!!lift};
+  grab={id:e.pointerId,start:e.clientY,now:e.clientY,base:y+Math.max(-60,vel*.03),held:0,at:e.timeStamp,moved:false,caught:!!lift};
   lift=null;intro.classList.add('held');
 });
 addEventListener('pointermove',e=>{
@@ -421,11 +464,20 @@ addEventListener('pointermove',e=>{
 });
 const release=e=>{
   if(grab?.id!==e.pointerId)return;
-  if(e.type==='pointerup'&&!grab.moved&&!grab.caught&&e.timeStamp-grab.at<300)skip=true;  // a quick click still skips
+  const {start,now,at,moved,caught}=grab,up=start-now,tap=!moved&&e.timeStamp-at<300;
   grab=null;intro.classList.remove('held');
+  if(caught)return leave(snap);                      // it was already on its way
+  if(!drawn||e.type!=='pointerup')return;            // springs back
+  if(tap)leave(slide);
+  else if(up>innerHeight*SWIPE||up>20&&(vel<-innerHeight*FLICK||up/(e.timeStamp-at)*1000>innerHeight*FLICK))leave(snap);
 };
 for(const n of ['pointerup','pointercancel','lostpointercapture'])addEventListener(n,release);
-addEventListener('keydown',e=>{if(phase==='play'&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();skip=true}});
+prompt.addEventListener('click',()=>leave(slide));    // for screen readers; pointers and keys are handled above and below
+addEventListener('keydown',e=>{
+  if(phase!=='play'||e.metaKey||e.ctrlKey||e.altKey||!['Escape','Enter',' ','ArrowDown','PageDown','End'].includes(e.key))return;
+  e.preventDefault();
+  if(drawn||e.key==='Escape')leave(slide);           // Escape works before the logo is finished too
+});
 
 // ---- Scrolling up from the top of the page pulls the sheet back down with a new animation.
 //      Past NUDGE (share of the screen height) it comes all the way, otherwise it slips away again.
@@ -448,7 +500,7 @@ const settle=now=>{back.go=back.at>-innerHeight*(1-NUDGE);back.t=now;back.from=y
 const summon=touch=>{                  // the sheet waits just above the screen
   phase='back';y=-(innerHeight+100);last=performance.now();
   back={at:-innerHeight,last,touch,go:null};
-  choose();intro.hidden=false;root.classList.add('playing');
+  choose();intro.hidden=false;intro.classList.remove('ready');root.classList.add('playing');
   paint(0);place(y);requestAnimationFrame(tick);
 };
 const follow=d=>{back.at=Math.min(0,Math.max(-innerHeight,back.at+d));back.last=performance.now()};
@@ -464,6 +516,7 @@ const wheel=e=>{
   if(armed&&atTop()&&d>0){armed=false;summon(false)}   // once per scroll gesture
   if(phase==='gone')return;
   e.preventDefault();
+  if(phase==='play'&&drawn){scrolled=Math.max(0,scrolled-d);if(scrolled>SCROLL)leave(snap)}
   if(phase==='back'&&back.go===null){
     follow(d);
     if(back.at>-innerHeight*(1-FIRM))settle(performance.now());
