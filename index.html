@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>STUP</title>
-<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap, a pencil sketch or lowercase black type on lime green in the style of the brat album cover, then waits with an arrow and the words swipe up to learn more. Swiping up lifts it away like a sheet to show a white page, empty except for a faint line at the top inviting visitors to scroll back up for more animations. The first visit shows the line drawing; later visits pick another one at random, never the same twice in a row. Scrolling up from the page brings the sheet back with another animation. Scrolling, clicking or a key press lifts it too. Also known as a splash screen or logo reveal.">
+<meta name="claude:search" content="Website for the STUP wordmark. A full-screen intro reveals the logo as a black line drawing, a glowing blue-to-red heatmap, a pencil sketch or lowercase black type on lime green in the style of the brat album cover, or as the last album in a Cover Flow playing on an iPod touch, then waits with an arrow and the words swipe up to learn more. Swiping up lifts it away like a sheet to show a white page, empty except for a faint line at the top inviting visitors to scroll back up for more animations. The first visit shows the line drawing; each later visit shows the next one in a set order: line drawing, iPod touch, pencil sketch, lime green, heatmap, then around again. Scrolling up from the page brings the sheet back with the next animation. Scrolling, clicking or a key press lifts it too. Also known as a splash screen or logo reveal.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +15,10 @@ html,body{background:var(--white);overscroll-behavior-y:none}
 html.playing{overflow:hidden}
 body{margin:0;color:var(--black);overflow-x:clip}
 #site{min-height:100vh;min-height:100svh}
-#again{margin:0;padding:calc(env(safe-area-inset-top) + 20px) 20px 0;text-align:center;font:400 14px/1.4 Geist,system-ui,sans-serif;color:#767676}
+#again{display:block;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 24px 20px;border:0;background:none;text-align:center;font:400 14px/1.4 Geist,system-ui,sans-serif;color:#767676;cursor:grab;user-select:none;-webkit-user-select:none;transition:color .15s}
+#again:hover{color:var(--black)}
+#again:focus-visible{outline:2px solid;outline-offset:-8px;border-radius:14px}
+.pulling,.pulling *{cursor:grabbing!important}
 @media (prefers-reduced-motion:reduce){#again{display:none}}   /* no animations to go back to */
 
 /* Intro: a white sheet over everything. Once the logo is drawn it waits to be swiped away */
@@ -27,7 +30,7 @@ body{margin:0;color:var(--black);overflow-x:clip}
 #intro canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
 #intro.heat{background:var(--black)}
 #intro.heat canvas,#intro.sketch canvas{display:block}
-#intro.heat .logo,#intro.sketch .logo,#intro.brat .logo{opacity:0}
+#intro.heat .logo,#intro.sketch .logo,#intro.brat .logo,#intro.ipod .logo{opacity:0}
 #intro .logo path{fill:none;stroke:currentColor;stroke-width:26.5}
 /* brat version: Arial Narrow, or Arial squeezed to the same width where that isn't installed. Sizes are taken from the cover */
 @font-face{font-family:Squeezed;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),url(https://fonts.gstatic.com/s/arimo/v36/P5sfzZCDf9_T_3cV7NCUECyoxNk37cxcABrBdwcoaaQw.woff2) format("woff2")}
@@ -36,6 +39,32 @@ body{margin:0;color:var(--black);overflow-x:clip}
 #brat i{font-style:normal;visibility:hidden}
 #intro.brat{background:#8ace00}
 #intro.brat #brat{display:block}
+/* iPod version. --p is one point of its 480 x 320 screen */
+#ipod{--p:min(94vw/720,64vh/382);--c:calc(196*var(--p));display:none;grid-area:1/1;position:relative;width:calc(720*var(--p));height:calc(382*var(--p));translate:0 calc(-14*var(--p));font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff}
+#intro.ipod #ipod{display:block}
+@media (max-height:500px){#ipod{--p:min(94vw/720,58vh/382);translate:0 calc(-44*var(--p))}#ipod .floor{display:none}}
+#ipod .body,#ipod .floor{position:absolute;inset:0;border-radius:calc(54*var(--p));background:linear-gradient(#f4f5f6,#8d9094 6%,#d9dbdd 14%,#a5a8ab 50%,#e6e7e8 88%,#7b7e82 96%,#cfd1d3)}
+#ipod .body::before,#ipod .floor::before{content:"";position:absolute;inset:calc(4.5*var(--p));border-radius:calc(50*var(--p));background:#050506;box-shadow:inset 0 0 0 calc(1*var(--p)) #26272a}
+#ipod .floor{top:100%;bottom:-100%;transform:translateY(calc(3*var(--p))) scaleY(-1);opacity:.32;-webkit-mask:linear-gradient(transparent 86%,#000);mask:linear-gradient(transparent 86%,#000)}
+#ipod .key{position:absolute;top:calc(-2.5*var(--p));width:calc(30*var(--p));height:calc(5*var(--p));border-radius:calc(2*var(--p));background:linear-gradient(#eee,#85888c)}
+#ipod .home{position:absolute;left:calc(29*var(--p));top:50%;width:calc(62*var(--p));height:calc(62*var(--p));translate:0 -50%;border-radius:50%;background:linear-gradient(145deg,#000,#1d1e21);box-shadow:inset 0 0 calc(3*var(--p)) #000,0 0 0 calc(.7*var(--p)) #1c1d20}
+#ipod .home::after{content:"";position:absolute;inset:33%;border:calc(1.8*var(--p)) solid #8b8d91;border-radius:calc(5*var(--p))}
+#ipod .lens{position:absolute;right:calc(52*var(--p));top:50%;width:calc(13*var(--p));height:calc(13*var(--p));translate:0 -50%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3c4a63,#10131a 55%,#000);box-shadow:0 0 0 calc(1.2*var(--p)) #17181b}
+#ipod .screen{position:absolute;left:calc(120*var(--p));top:calc(31*var(--p));width:calc(480*var(--p));height:calc(320*var(--p));overflow:hidden;background:#000}
+#ipod .bar{position:absolute;inset:0 0 auto;z-index:300;height:calc(20*var(--p));padding:0 calc(6*var(--p));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:calc(13*var(--p));font-weight:700;color:#c9cbce}
+#ipod .bar span{display:flex;align-items:center;gap:calc(5*var(--p))}
+#ipod .bar span:last-child{justify-content:flex-end}
+#ipod .bar svg{display:block;height:calc(10*var(--p));fill:currentColor}
+#ipod .flow{position:absolute;inset:0;perspective:calc(560*var(--p));perspective-origin:50% 38%}
+#ipod .album{position:absolute;left:50%;top:calc(30*var(--p));width:var(--c);height:var(--c);margin-left:calc(var(--c)/-2);backface-visibility:hidden}
+#ipod .album i{position:absolute;inset:0;background:#26272a url(covers.webp) calc((var(--x)*-1.01 - .005)*var(--c)) calc((var(--y)*-1.01 - .005)*var(--c))/calc(7.07*var(--c)) calc(3.03*var(--c))}
+#ipod .album i+i{top:calc(100% + 1*var(--p));bottom:auto;height:100%;transform:scaleY(-1);filter:brightness(.36)}
+#ipod .fade{position:absolute;inset:calc(227*var(--p)) 0 0;z-index:200;background:linear-gradient(transparent,#000 88%)}
+#ipod .title{position:absolute;inset:auto 0 calc(22*var(--p));z-index:300;text-align:center;font-size:calc(15*var(--p));font-weight:400;line-height:1.3}
+#ipod .title b{display:block;font-weight:700}
+#ipod .knob{position:absolute;bottom:calc(11*var(--p));z-index:300;width:calc(26*var(--p));height:calc(26*var(--p));border-radius:50%;background:linear-gradient(#77797d,#2f3033);box-shadow:0 0 0 calc(1*var(--p)) #0008}
+#ipod .knob svg{display:block;width:100%;height:100%;fill:#fff}
+#ipod .shine{position:absolute;inset:calc(5.5*var(--p));z-index:2;border-radius:calc(49*var(--p));background:linear-gradient(118deg,transparent 69%,#ffffff2e 69.15%,#ffffff0f)}
 /* The prompt under the logo */
 #prompt{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + clamp(16px,5vh,48px));transform:translate(-50%,8px);display:grid;justify-items:center;gap:10px;padding:8px 16px;border:0;border-radius:8px;background:none;color:inherit;font:400 16px/1.25 Geist,system-ui,sans-serif;white-space:nowrap;cursor:inherit;opacity:0;visibility:hidden}
 #intro.heat #prompt{color:var(--white)}
@@ -71,6 +100,19 @@ body{margin:0;color:var(--black);overflow-x:clip}
   </svg>
   <canvas aria-hidden="true"></canvas>
   <div id="brat" aria-hidden="true"><i>s</i><i>t</i><i>u</i><i>p</i></div>
+  <div id="ipod" aria-hidden="true">
+    <div class="floor"></div>
+    <div class="key" style="right:14%"></div><div class="key" style="right:20%"></div>
+    <div class="body"></div><div class="home"></div><div class="lens"></div>
+    <div class="screen">
+      <div class="bar"><span>iPod <svg viewBox="0 0 16 12"><path d="M8 12 5.6 9.2a3.6 3.6 0 0 1 4.8 0zM4.2 7.6 2.7 5.8a8.2 8.2 0 0 1 10.6 0l-1.5 1.8a5.8 5.8 0 0 0-7.6 0zM1.6 4.4 0 2.6a12.4 12.4 0 0 1 16 0l-1.6 1.8a10 10 0 0 0-12.8 0z"/></svg></span><span class="clock"></span><span>92% <svg viewBox="0 0 24 11"><path d="M0 0h21v3h2.5v5H21v3H0zM1.5 1.5v8h18v-8z" fill-rule="evenodd"/><path d="M2.8 2.8h14.2v5.4H2.8z"/></svg></span></div>
+      <div class="flow"></div><div class="fade"></div>
+      <div class="title"><b></b><span></span></div>
+      <div class="knob" style="left:calc(11*var(--p))"><svg viewBox="0 0 26 26"><path d="M10 7.5v11l9-5.5z"/></svg></div>
+      <div class="knob" style="right:calc(11*var(--p))"><svg viewBox="0 0 26 26"><path d="M12.6 5.5h3.6l-.8 3.3h-3.6zM9.8 10.5h5.3l-2 8h1.7l-.4 1.8H8.7l.5-1.8h1l1.5-6.2H9.4z"/></svg></div>
+    </div>
+    <div class="shine"></div>
+  </div>
   <button id="prompt" type="button">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5V3M4 9l6-6 6 6"/></svg>
     swipe up to learn more
@@ -78,17 +120,18 @@ body{margin:0;color:var(--black);overflow-x:clip}
 </div>
 
 <main id="site">
-  <p id="again">scroll back up to see more animations</p>
+  <button id="again" type="button">scroll back up to see more animations</button>
   <!-- Website content goes here -->
 </main>
 
 <script>
 {
 // ---- Timing, in seconds ----
-const LEAD=.1, DRAW={line:1.3,heat:1.3,sketch:2.75, brat:.65}, HOLD=0, LIFT=.8;
-// ---- Swiping the sheet away: a swipe counts past SWIPE (share of the screen height) or FLICK (screen heights per second),
-//      a wheel or trackpad scroll past SCROLL pixels ----
-const SWIPE=.12, FLICK=.5, SCROLL=30;
+const LEAD=.1, DRAW={line:1.3,heat:1.3,sketch:2.75, brat:.65, ipod:4}, HOLD=0, LIFT=.8;
+// ---- Swiping the sheet away: a swipe counts past SWIPE (share of the screen height) or FLICK (screen heights per second).
+//      On a trackpad the sheet follows the fingers. Let go, or rest for REST seconds, and it leaves if it is
+//      (or is heading) past FAR (share of the screen height), otherwise it drops back ----
+const SWIPE=.12, FLICK=.5, FAR=.25, REST=.3;
 // ---- Pulling the sheet while the logo is still being drawn, or catching it as it leaves: GIVE is how much it follows the pointer at first (1 = no resistance),
 //      REACH is the furthest it can ever be pulled, as a share of the screen height,
 //      CREEP is the top speed at which a caught sheet slips away while held, in screen heights per second.
@@ -384,18 +427,112 @@ const typed=()=>{
   return t=>letters.forEach((l,i)=>l.style.visibility=t>=LEAD+KEYS[i]?'visible':'hidden');
 };
 
-// ---- First visit: the line drawing. After that one at random, never the one this browser played last.
-//      Adding #line, #heat, #sketch or #brat to the address forces the first one ----
-const kinds=['line','heat','sketch','brat'], makers={heat:heatmap,sketch,brat:typed};
-let previous='blocked';try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then the first pick is plain random
+// ---- iPod version: a flick through Cover Flow. covers.webp holds 7 x 3 square covers; the last one is the logo.
+//      The row is a ring: the first covers follow the logo. Once it has stopped, the albums can be browsed sideways ----
+const COVERS=21, STEP=80;                // STEP: how far to drag for one album, in points of the iPod's screen
+const ALBUMS=[                           // title and artist, in the order of covers.webp
+  ['brat','Charli xcx'],
+  ['how i\'m feeling now','Charli xcx'],
+  ['I Love My Computer','Ninajirachi'],
+  ['WOR$T GIRL IN AMERICA','Slayyyter'],
+  ['U','underscores'],
+  ['Wallsocket (Director\'s Cut)','underscores'],
+  ['HALO','Tiffany Day'],
+  ['Get Up','NewJeans'],
+  ['EQ','EQ'],
+  ['Popstar','Tinashe'],
+  ['WhyKiiiKiii','KiiiKiii'],
+  ['fishmonger','underscores'],
+  ['CRASH','Charli xcx'],
+  ['Music, Fashion, Film','Charli xcx'],
+  ['CINNA','Cannelle'],
+  ['Wuthering Heights','Charli xcx'],
+  ['gao dan dan','Helena Gao'],
+  ['Britpop','A. G. Cook'],
+  ['Age of the Exhibitionist','Rebecca Black'],
+  ['choke enough','Oklou'],
+  ['portfolio','stup'],
+];
+let art=null;                            // {done} once covers.webp has been asked for
+const getArt=()=>{
+  if(art)return;
+  art={done:false,img:new Image()};
+  art.img.src='covers.webp';art.img.decode().catch(()=>{}).then(()=>art.done=true);
+  setTimeout(()=>art.done=true,8000);    // never wait longer than this
+};
+// how far through the row, 0 to 1: a quick push, then a long slowdown
+const flick=(()=>{
+  const sum=[0];for(let i=0;i<400;i++){const p=(i+.5)/400,a=Math.min(1,p/.18);sum.push(sum[i]+a*a*(3-2*a)*(1-p)**1.5)}
+  return p=>{const i=Math.min(399,Math.floor(p*400));return (sum[i]+(sum[i+1]-sum[i])*(p*400-i))/sum[400]};
+})();
+const coverflow=()=>{
+  getArt();
+  const box=document.getElementById('ipod'),flow=box.querySelector('.flow'),clock=box.querySelector('.clock'),title=box.querySelector('.title b'),artist=box.querySelector('.title span');
+  const albums=Array.from({length:COVERS},(_,i)=>{
+    const a=document.createElement('div');a.className='album';a.innerHTML='<i></i><i></i>';
+    a.style.setProperty('--x',i%7);a.style.setProperty('--y',Math.floor(i/7));flow.append(a);return a;
+  });
+  const wrap=n=>(n%COVERS+COVERS)%COVERS;
+  let named=-1,drawnAt=null,at=0,to=0;   // at: the album in the middle, with a fraction while it moves; to: where it is heading
+  let mode='rest',flicking=true,then=0,wheeledAt=0;    // rest, hold (a pointer has it) or wheel
+  const lay=ring=>{
+    if(at===drawnAt)return;
+    drawnAt=at;
+    const n=wrap(Math.round(at));
+    if(n!==named){named=n;[title.textContent,artist.textContent]=ALBUMS[n]}
+    albums.forEach((a,i)=>{
+      const d=wrap(i-at+COVERS/2)-COVERS/2,k=Math.max(-1,Math.min(1,d)),on=Math.abs(d)<6&&(ring||at+d>-.5);   // the flick starts with nothing before the first album
+      a.style.visibility=on?'visible':'hidden';if(!on)return;
+      a.style.zIndex=100-Math.round(Math.abs(d)*10);
+      a.style.transform=`translate3d(calc(${k*152+(d-k)*53}*var(--p)),0,calc(${-Math.abs(k)*105}*var(--p))) rotateY(${-k*66}deg)`;
+    });
+  };
+  const show=(t,p)=>{
+    const now=performance.now(),dt=Math.min(.05,(now-then)/1000);then=now;
+    if(p===0)clock.textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    if(p<1){at=to=flick(p)*(COVERS-1);mode='rest';flicking=true;return lay(false)}
+    if(flicking){flicking=false;at=to=COVERS-1}
+    if(mode==='wheel'&&now-wheeledAt>120){mode='rest';to=Math.round(to)}
+    at+=(to-at)*(1-Math.exp(-(mode==='hold'?40:mode==='wheel'?22:9)*dt));
+    if(Math.abs(to-at)<.001)at=to;
+    lay(true);
+  };
+  const albumsIn=px=>px/(STEP*flow.clientWidth/480);
+  show.browse={
+    hold(){mode='hold';to=at;return at},
+    drag(from,px){to=from-albumsIn(px)},
+    drop(speed){mode='rest';to=Math.round(at-Math.max(-6,Math.min(6,albumsIn(speed)*.28)))},     // speed: px per second
+    wheel(px){if(mode==='rest')to=at;mode='wheel';wheeledAt=performance.now();to+=albumsIn(px)},
+    step(n){mode='rest';to=Math.round(to)+n},
+    // a click on an album brings it to the middle. Returns whether the click was on the screen at all
+    tap(x,y){
+      const under=document.elementsFromPoint(x,y);
+      if(!under.some(e=>e.classList.contains('screen')))return false;
+      const i=albums.indexOf(under.find(e=>e.closest('.album'))?.closest('.album'));
+      if(i>=0){mode='rest';to=Math.round(at);to+=Math.round(wrap(i-to+COVERS/2)-COVERS/2)}
+      return true;
+    }
+  };
+  show.waiting=()=>!art.done;
+  return show;
+};
+
+// ---- The versions take turns in the order of `kinds`, starting with the line drawing on the first visit. Each visit or
+//      replay carries on from the one this browser played last, so all the others play before one comes back. The three
+//      that draw the logo itself are kept apart by the iPod and the typing as far as a loop of five allows.
+//      Adding #line, #heat, #sketch, #brat or #ipod to the address forces the first one ----
+const kinds=['line','ipod','sketch','brat','heat'], makers={heat:heatmap,sketch,brat:typed,ipod:coverflow};
+let previous=null;try{previous=localStorage.getItem('stup-intro')}catch{}  // storage can be blocked: then every visit starts with the line drawing
 let show=null,span=DRAW.line,ready={};       // ready: the versions that have been set up
 intro.querySelector('canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();ready={}});
 const choose=forced=>{
-  const fresh=previous===null?['line']:kinds.filter(k=>k!==previous);
-  let kind=kinds.includes(forced)?forced:fresh[Math.floor(Math.random()*fresh.length)];
-  show=null;
-  for(const k in makers)intro.classList.toggle(k,k===kind);              // the canvas needs its size before it is set up
-  if(makers[kind]&&!(show=ready[kind]||=makers[kind]())){intro.classList.remove(kind);kind='line'}   // no WebGL: fall back to the line drawing
+  const after=k=>kinds[(kinds.indexOf(k)+1)%kinds.length];                // nothing played yet: the first one
+  let kind=kinds.includes(forced)?forced:after(previous);
+  for(;;kind=after(kind)){                                               // no WebGL: skip to the next one that works; the line drawing always does
+    for(const k in makers)intro.classList.toggle(k,k===kind);            // the canvas needs its size before it is set up
+    show=makers[kind]?ready[kind]||=makers[kind]():null;
+    if(show||!makers[kind])break;
+  }
   span=DRAW[kind];
   previous=kind;try{localStorage.setItem('stup-intro',kind)}catch{}
 };
@@ -409,15 +546,16 @@ const x=t=>(2**(10*t)-1)/1023, ease=t=>t<.5?x(2*t)/2:1-x(2-2*t)/2;
 const slide=ease, snap=v=>1-x(1-v);  // both exponential: slow-fast-slow after a click or key, fast-then-slow after a swipe or scroll
 let t0,last,drawn=false;
 let y=0,vel=0;      // sheet offset in px (0 = covering the screen, negative = lifted) and its speed
-let lift=null;      // {t,from,curve} while the sheet is moving away; t is null until the next frame
+let lift=null;      // {t,from,curve} while the sheet is moving away; t is null until the next frame. {speed} when it carries on from a trackpad swipe
+let pad=null;       // {at,last,delta,fade,early} while a trackpad moves the sheet; at: how far up, in px
 let phase='play';   // play: the sheet covers the page; back: it is being scrolled into view again; gone
 let back=null;      // {at,last,touch,go,t,from} while it is on its way back
 let grab=null;      // {id,start,now,base,at,moved} while the user holds it
-const done=()=>{phase='gone';back=grab=null;intro.classList.remove('held','ready');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
+const done=()=>{phase='gone';back=grab=pad=null;intro.classList.remove('held','ready');intro.hidden=true;site.style.transform='';site.inert=false;root.classList.remove('playing')};
 const pull=d=>{const max=innerHeight*REACH;return Math.sign(d)*max*(1-1/(Math.abs(d)*GIVE/max+1))};
-let scrolled=0;     // how far the wheel has gone since the prompt appeared
-const leave=curve=>{if(phase==='play'&&!lift)lift={t:null,from:y,curve}};
-const play=now=>{phase='play';back=lift=grab=null;drawn=false;scrolled=0;y=vel=0;t0=last=now;site.inert=true};
+const leave=curve=>{if(phase==='play'&&!lift){pad=null;lift={t:null,from:y,curve}}};
+const fly=()=>{pad=null;lift={speed:Math.max(-vel,innerHeight*.4)}};   // keeps the speed of the fingers and builds on it
+const play=now=>{phase='play';back=lift=grab=pad=null;drawn=false;y=vel=0;t0=last=now;site.inert=true};
 const place=out=>{
   intro.style.transform=`translateY(${y}px)`;
   site.style.transform=`translateY(${(1-y/out)*18}vh)`;
@@ -425,6 +563,7 @@ const place=out=>{
 const tick=now=>{
   if(phase==='back')return comeBack(now);
   t0??=now;last??=now;
+  if(show?.waiting?.()&&!lift)t0=now;     // still loading: hold the first frame
   const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000),out=-(innerHeight+100),was=y;  // 100px extra carries the shadow off screen too
   last=now;
   paint(t);
@@ -439,10 +578,15 @@ const tick=now=>{
     // once the logo is drawn the sheet follows a swipe up exactly; otherwise it resists
     const to=Math.min(0,grab.base+(drawn&&!grab.caught&&d<0?d:pull(d)));
     y+=(to-y)*(1-Math.exp(-(drawn&&!grab.caught?45:22)*dt));
+  }else if(lift?.speed){
+    lift.speed*=Math.exp(7*dt);y-=lift.speed*dt;
   }else if(lift){
     lift.t??=t;
     v=Math.min(1,(t-lift.t)/LIFT);
     y=lift.from+(out-lift.from)*lift.curve(v);
+  }else if(pad){
+    y+=((pad.early?pull(-pad.at):-pad.at)-y)*(1-Math.exp(-60*dt));
+    if(now-pad.last>REST*1000){if(!pad.early&&pad.at>innerHeight*FAR)fly();else pad=null}
   }else y*=Math.exp(-14*dt);
   if(dt)vel=(y-was)/dt;
   place(out);
@@ -454,26 +598,41 @@ intro.addEventListener('pointerdown',e=>{
   e.preventDefault();
   try{intro.setPointerCapture(e.pointerId)}catch{}
   // a sheet caught in flight gives a little before it stops
-  grab={id:e.pointerId,start:e.clientY,now:e.clientY,base:y+Math.max(-60,vel*.03),held:0,at:e.timeStamp,moved:false,caught:!!lift};
-  lift=null;intro.classList.add('held');
+  grab={id:e.pointerId,x:e.clientX,side:null,start:e.clientY,now:e.clientY,base:y+Math.max(-60,vel*.03),held:0,at:e.timeStamp,moved:false,caught:!!lift};
+  lift=pad=null;intro.classList.add('held');
 });
 addEventListener('pointermove',e=>{
   if(grab?.id!==e.pointerId)return;
+  const across=e.clientX-grab.x,side=grab.side;
+  if(side){                              // browsing: the sheet stays put
+    const ms=e.timeStamp-side.at;
+    if(ms>0){side.speed+=((e.clientX-side.x)/ms*1000-side.speed)*Math.min(1,ms/30);side.x=e.clientX;side.at=e.timeStamp}
+    return show.browse.drag(side.from,e.clientX-side.start);
+  }
+  if(!grab.moved&&!grab.caught&&drawn&&show?.browse&&Math.abs(across)>5&&Math.abs(across)>Math.abs(e.clientY-grab.start)){
+    grab.moved=true;grab.now=grab.start;
+    grab.side={from:show.browse.hold(),start:e.clientX,x:e.clientX,at:e.timeStamp,speed:0};
+    return;
+  }
   grab.now=e.clientY;
-  if(Math.abs(grab.now-grab.start)>5)grab.moved=true;
+  if(Math.abs(grab.now-grab.start)>5||Math.abs(across)>5)grab.moved=true;
 });
 const release=e=>{
   if(grab?.id!==e.pointerId)return;
-  const {start,now,at,moved,caught}=grab,up=start-now,tap=!moved&&e.timeStamp-at<300;
+  const {start,now,at,moved,caught,side}=grab,up=start-now,tap=!moved&&e.timeStamp-at<300;
   grab=null;intro.classList.remove('held');
+  if(side)return show.browse.drop(e.timeStamp-side.at<80?side.speed:0);
   if(caught)return leave(snap);                      // it was already on its way
   if(!drawn||e.type!=='pointerup')return;            // springs back
-  if(tap)leave(slide);
+  if(tap){if(!show?.browse?.tap(e.clientX,e.clientY))leave(slide)}
   else if(up>innerHeight*SWIPE||up>20&&(vel<-innerHeight*FLICK||up/(e.timeStamp-at)*1000>innerHeight*FLICK))leave(snap);
 };
 for(const n of ['pointerup','pointercancel','lostpointercapture'])addEventListener(n,release);
 prompt.addEventListener('click',()=>leave(slide));    // for screen readers; pointers and keys are handled above and below
 addEventListener('keydown',e=>{
+  if(phase==='play'&&drawn&&!lift&&!grab&&show?.browse&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();return show.browse.step(e.key==='ArrowLeft'?-1:1);
+  }
   if(phase!=='play'||e.metaKey||e.ctrlKey||e.altKey||!['Escape','Enter',' ','ArrowDown','PageDown','End'].includes(e.key))return;
   e.preventDefault();
   if(drawn||e.key==='Escape')leave(slide);           // Escape works before the logo is finished too
@@ -507,16 +666,50 @@ const follow=d=>{back.at=Math.min(0,Math.max(-innerHeight,back.at+d));back.last=
 const atTop=()=>phase==='gone'&&scrollY<=0;
 
 // A scroll only counts if it starts at the top, so momentum from further down (or from before the sheet left) does nothing
-let wheeled=-1e9,armed=false,finger=null;
+let wheeled=-1e9,armed=false,sideways=false,finger=null;
+
+// A trackpad sends the same events for fingers and for the momentum after them. Momentum fades smoothly,
+// so a run of evenly shrinking steps means the fingers have let go
+let coasting=0;                        // size of the last step of momentum that is being ignored
+const glide=(d,fresh,mouse)=>{         // d: px, positive is up
+  if(grab||lift)return;
+  if(coasting){
+    if(!fresh&&Math.abs(d)<=coasting*1.4+3){coasting=Math.max(1,Math.abs(d));return}
+    coasting=0;
+  }
+  if(mouse){if(drawn&&d>0)leave(snap);return}    // a mouse wheel moves in big notches: one is enough
+  if(!pad){
+    if(d<=0)return;
+    pad={at:Math.max(0,-y),last:0,delta:0,fade:0,early:!drawn};
+  }
+  const ratio=d/pad.delta;
+  if(ratio>1||ratio<.8)pad.fade=0;else if(ratio<1)pad.fade++;
+  pad.at=Math.max(0,pad.at+d);pad.delta=d;pad.last=performance.now();
+  if(pad.fade<6)return;
+  if(!pad.early&&d>0&&pad.at+d*13>innerHeight*FAR)fly();
+  else{pad=null;coasting=Math.abs(d)}
+};
 const wheel=e=>{
   if(e.ctrlKey)return;
-  if(e.timeStamp-wheeled>150)armed=atTop();
+  const fresh=e.timeStamp-wheeled>150;
+  if(fresh)armed=atTop();
   wheeled=e.timeStamp;
   const d=-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
   if(armed&&atTop()&&d>0){armed=false;summon(false)}   // once per scroll gesture
   if(phase==='gone')return;
   e.preventDefault();
-  if(phase==='play'&&drawn){scrolled=Math.max(0,scrolled-d);if(scrolled>SCROLL)leave(snap)}
+  if(phase==='play'&&show?.browse){      // sideways: the albums. A gesture keeps its direction unless it clearly turns
+    const a=Math.abs(e.deltaX),b=Math.abs(e.deltaY);
+    if(fresh)sideways=a>b;
+    else if(sideways?b>2*a&&b>4:a>2*b&&a>4&&!pad)sideways=!sideways;
+    if(sideways){
+      if(!drawn||lift||grab)return;
+      if(e.deltaMode!==0||fresh&&a>=100)show.browse.step(Math.sign(e.deltaX));   // a notch of a mouse wheel
+      else show.browse.wheel(e.deltaX);
+      return;
+    }
+  }
+  if(phase==='play')glide(-d,fresh,e.deltaMode!==0||fresh&&Math.abs(d)>=100);
   if(phase==='back'&&back.go===null){
     follow(d);
     if(back.at>-innerHeight*(1-FIRM))settle(performance.now());
@@ -536,10 +729,30 @@ const touchmove=e=>{
   finger.y=at;
 };
 const touchend=()=>{if(finger?.on&&phase==='back'&&back.go===null)settle(performance.now());finger=null};
+// The line of text at the top is a handle: drag it down and the edge of the sheet comes with the pointer. A click brings the sheet all the way.
+// (On touch screens the swipe above already does this)
+const again=document.getElementById('again');let tug=null;   // {id,start} while a mouse or pen holds the text
+again.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||e.button||!atTop())return;
+  tug={id:e.pointerId,start:e.clientY};try{again.setPointerCapture(e.pointerId)}catch{}
+  root.classList.add('pulling');
+});
+addEventListener('pointermove',e=>{
+  if(tug?.id!==e.pointerId)return;
+  if(phase==='gone'&&e.clientY-tug.start>4)summon(true);
+  if(phase==='back'&&back.go===null)back.at=Math.min(0,Math.max(-innerHeight,e.clientY+12-innerHeight));
+});
+const untug=e=>{
+  if(tug?.id!==e.pointerId)return;
+  tug=null;root.classList.remove('pulling');
+  if(phase==='back'&&back.go===null)settle(performance.now());
+};
+for(const n of ['pointerup','pointercancel','lostpointercapture'])addEventListener(n,untug);
+const fetchSheet=()=>{if(atTop()){summon(false);back.at=0;settle(performance.now())}};
 const upKey=e=>{                       // the keys that scroll up do the same
   if(!(['ArrowUp','PageUp','Home'].includes(e.key)||e.key===' '&&e.shiftKey)||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
   if(!atTop()||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
-  e.preventDefault();summon(false);back.at=0;settle(performance.now());
+  e.preventDefault();fetchSheet();
 };
 
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)done();
@@ -548,8 +761,9 @@ else{
   addEventListener('touchstart',touchstart,{passive:true});
   addEventListener('touchmove',touchmove,{passive:false});
   addEventListener('touchend',touchend);addEventListener('touchcancel',touchend);
-  addEventListener('keydown',upKey);
-  choose(location.hash.slice(1));paint(0);site.inert=true;root.classList.add('playing');requestAnimationFrame(tick)}
+  addEventListener('keydown',upKey);again.addEventListener('click',fetchSheet);
+  choose(location.hash.slice(1));paint(0);site.inert=true;root.classList.add('playing');requestAnimationFrame(tick);
+  if(!navigator.connection?.saveData)addEventListener('load',()=>setTimeout(getArt,1500))}   // so the covers are ready for a replay
 }
 </script>
 </body>
